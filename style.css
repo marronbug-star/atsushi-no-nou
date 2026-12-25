@@ -104,3 +104,7 @@ fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,
 .links .b[data-ic]{flex-direction:column;gap:0;font-size:17px;min-height:74px}.links .b[data-ic]::before{margin:0;line-height:1.2}
 /* 6つの仕事が、最初から見えるように */
 .kind{min-height:56px;padding:6px 12px;margin-bottom:6px}
+
+/* 言われた物を選ぶ・読み上げる */
+.jump{display:flex;gap:6px;padding:calc(5px + env(safe-area-inset-top)) 0 5px;background:var(--wall);position:sticky;top:0;z-index:2;overflow-x:auto}.jump .b{flex:1 0 auto;min-height:46px;padding:4px 10px;font-size:16px}.who{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:400}@media (max-height:620px){.pk1 .no{display:none}.pk1+.jump+h2{margin-top:6px}}.pick .b{min-height:62px}main h2[id^=pk-]{scroll-margin-top:calc(70px + env(safe-area-inset-top))}
+.told{margin:8px 0 14px;padding:0;list-style:none;counter-reset:n}.told li{counter-increment:n;display:flex;align-items:center;background:var(--card);border-bottom:1px solid var(--line)}.told li::before{content:counter(n);flex:none;width:44px;text-align:center;font-weight:700;color:var(--sub)}.told span{flex:1;min-width:0;padding:10px 4px;font-size:21px;font-weight:700}.told button{flex:none;width:68px;min-height:56px;border:0;border-left:1px solid var(--line);background:none;color:var(--red);font-weight:700}
