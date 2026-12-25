@@ -87,3 +87,18 @@ fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,
 .score{text-align:center;padding:14px 10px;font-weight:700}.score p{margin:0;font-size:20px}.score .pt{font-size:34px;color:var(--mark);animation:don .5s cubic-bezier(.2,1.6,.4,1)}.score .pt b{font-size:104px;line-height:1.1}.score .say{font-size:26px;margin-top:4px}.ng .qt{font-weight:700}.ox .b[aria-pressed=true]{background:var(--board);color:var(--chalk)}
 @keyframes don{from{transform:scale(.2);opacity:0}}@media (prefers-reduced-motion:reduce){.score .pt{animation:none}}
 .stick{box-shadow:0 14px 0 var(--wall);margin-bottom:14px;z-index:1}
+/* 感覚で分かるように: 絵と、大きな押す所 */
+[data-ic]::before{content:attr(data-ic);margin-right:7px}.ask{font-size:22px;border:0;padding:0;margin:14px 0 6px}.tip{font-weight:700;margin:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr));gap:12px;margin:12px 0}.tile{flex-direction:column;min-height:112px;font-size:20px;box-shadow:0 3px 0 #a8842f}.tile::before{font-size:40px;line-height:1.2;margin:0}
+.days .b{flex-direction:column}.days .b::after{content:attr(data-day);font-size:14px;font-weight:400}.links .b::before{font-size:24px}
+.pre .mb[aria-pressed=false]{display:none}.wx>summary::after{content:"▼";margin-left:auto;font-size:13px;color:var(--sub)}.wx[open]>summary::after{content:"▲"}
+@media (max-height:620px){.tile{min-height:78px;font-size:18px}.tile::before{font-size:26px}.tiles{gap:8px;margin:8px 0}.ask{margin:6px 0 2px;font-size:20px}.tip{margin:4px 0}.start p{margin:4px 0}}
+/* 選ぶ箱: 押すと黒くなる(日付のボタンと同じ) */
+.two .chk{position:relative;justify-content:center;border-color:#a8842f;border-radius:9px;background:var(--card);cursor:pointer}.two .chk input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.two .chk:has(input:checked){background:var(--board);color:var(--chalk);box-shadow:none}.two .chk:has(input:focus-visible){outline:4px solid #d98200;outline-offset:2px}.links .b{padding:8px 4px}.links .b::before{margin-right:4px}
+/* 低い画面や、横にしたスマホでも、押すボタンまで1画面に入れる */
+@media (max-height:620px){.ox .b{min-height:84px;font-size:42px}.q p{font-size:19px;margin:4px 0}.card.q{padding:8px 12px;margin:6px 0}.ox{margin:8px 0}}
+@media (max-height:480px){h1{font-size:19px}.one{min-height:62px;padding:6px;margin:6px 0}.one p{font-size:22px}.one span{margin-top:2px}.b.yes{min-height:58px;font-size:23px}.top{margin-bottom:2px}.ox .b{min-height:64px;font-size:34px}main{padding-top:6px}.prog{margin:3px 0}.score .pt b{font-size:64px}.score{padding:6px}.tiles{grid-template-columns:repeat(3,1fr)}.tile{min-height:62px}.tile::before{font-size:20px}}
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tile{padding:6px 2px;min-height:104px}.tip{font-size:16px;margin:6px 0}
+@media (max-height:620px){.tiles{gap:7px}.tile{min-height:72px;font-size:17px}}@media (max-height:480px){.tile{min-height:62px}}
+.seg+.tip{margin:0 0 6px;line-height:1.4}
+.links .b[data-ic]{flex-direction:column;gap:0;font-size:17px;min-height:74px}.links .b[data-ic]::before{margin:0;line-height:1.2}
