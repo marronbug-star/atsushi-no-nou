@@ -102,3 +102,5 @@ fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,
 @media (max-height:620px){.tiles{gap:7px}.tile{min-height:72px;font-size:17px}}@media (max-height:480px){.tile{min-height:62px}}
 .seg+.tip{margin:0 0 6px;line-height:1.4}
 .links .b[data-ic]{flex-direction:column;gap:0;font-size:17px;min-height:74px}.links .b[data-ic]::before{margin:0;line-height:1.2}
+/* 6つの仕事が、最初から見えるように */
+.kind{min-height:56px;padding:6px 12px;margin-bottom:6px}
