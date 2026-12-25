@@ -85,6 +85,9 @@ function unback(s,t){var l=s.sites.filter(function(x){var p=progress(x,'back');r
 function allBack(s,a){var x=site(s,a);if(x)x.items.forEach(function(i){if(i.out)i.back=true})}
 /* 自分で足した物。もう一度打たなくて済むように */
 function own(s,n){var l=[],p=KEYS.reduce(function(a,k){return a.concat(PICK[k].map(function(q){return{name:Array.isArray(q)?q[0]:q}}),DEF[k].map(function(q){return{name:q[0]}}))},[]);function add(i){if(l.length<n&&!has(l,i.name)&&!has(p,i.name))l.push({name:i.name,kind:i.kind})}s.missed.forEach(add);s.sites.slice(-60).reverse().forEach(function(x){x.items.forEach(add)});return l}
+/* 同じ仕事で3回以上持って行った物を、多い順に。カード2つは、いつも先頭 */
+function often(s,x,n){var c={},l=[];s.sites.filter(function(y){return y.id!==x.id&&y.trades.some(function(k){return x.trades.indexOf(k)>=0})}).slice(-40).forEach(function(y){y.items.forEach(function(i){if(!i.out||i.src)return;var k='_'+norm(i.name);if(!c[k]){c[k]={name:i.name,kind:i.kind,n:0};l.push(c[k])}c[k].n++})});
+ l=l.filter(function(i){return i.n>=3&&!same(i.name,'ETCカード')&&!same(i.name,'ガソリンカード')}).sort(function(a,b){return b.n-a.n}).slice(0,n);return l.length?[{name:'ETCカード',kind:'tool'},{name:'ガソリンカード',kind:'tool'}].concat(l):[]}
 function editSite(s,i,d){var x=site(s,i);if(!x)return;
  if('name'in d)x.name=str(d.name,60)||'名前なしの現場';if('date'in d)x.date=date(d.date);if('place'in d)x.place=str(d.place,80);if('geo'in d)x.geo=geo(d.geo);spot(x);
  if(d.trades){var old=bases(x.trades),now;x.trades=trades(d.trades);now=bases(x.trades);var gone=old.filter(function(k){return now.indexOf(k)<0});
@@ -121,5 +124,5 @@ function ics(x){function e(t){return t.replace(/([\\,;])/g,'\\$1')}
 function mapUrl(q,o){q=q+(o.park?' 駐車場あり':'');if(o.place)return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+' '+o.place);
  if(o.pos)return'https://www.google.com/maps/search/'+encodeURIComponent(q)+'/@'+o.pos.la.toFixed(5)+','+o.pos.lo.toFixed(5)+',14z';
  return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
-return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
+return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
 });
