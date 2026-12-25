@@ -67,3 +67,19 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:1
 @media (max-height:480px){body[data-size=xl] .bar{position:static}}
 /* 文字が大きい時、並べ替えのボタンは名前の下に回す */
 .it:has(>.ed){flex-wrap:wrap}.it:has(>.ed) .edn{flex:1 1 150px}.it:has(>.ed) .ed{margin-left:auto}
+/* 1つずつ確認する */
+.one{padding:34px 14px;text-align:center;margin:14px 0}.one p{font-size:32px;font-weight:700;line-height:1.35;margin:0}.one.miss{border:4px solid var(--red)}.one span{display:block;margin-top:10px;color:var(--red);font-weight:700}.b.yes{min-height:104px;font-size:32px}.left{font-weight:700;font-size:20px}
+.days{grid-template-columns:repeat(3,1fr)}.same{margin-bottom:9px;justify-content:flex-start;text-align:left}.go .again{margin-top:14px}.go .again b{color:var(--mark);font-size:22px}.opt{margin:16px 0}
+/* 名前の長さが変わっても、押すボタンの位置を動かさない */
+.one{min-height:170px;padding:12px;display:flex;flex-direction:column;justify-content:center}
+@media (max-height:620px){.one{min-height:122px;margin:8px 0}.one p{font-size:25px}.b.yes{min-height:80px;font-size:27px}}
+/* 次にやることを、いちばん大きく */
+.b.big{min-height:84px;font-size:23px}nav .ic{display:block;font-size:22px;line-height:1.2}details.wx>summary{font-weight:700;min-height:48px;display:flex;align-items:center;margin:0;cursor:pointer}
+
+/* 工種は、押せる大きな箱に */
+.two{row-gap:10px;padding:10px 12px 12px}.two .chk{border:2px solid var(--line);border-radius:8px;padding:6px 10px;min-height:60px}.two .chk:has(input:checked){border-color:var(--board);box-shadow:inset 0 0 0 2px var(--board)}.one1{grid-template-columns:1fr}
+/* 入れる画面の「作る」は、いつも見える所に */
+.sv{z-index:1;flex-wrap:nowrap}.sv>.b{flex:1 1 0;min-width:0;padding:6px}.sv>.main{flex-grow:2}.board dl.sub2{border-top:1px solid #f6f5ee73;margin-bottom:10px}
+/* 小さい画面では、次に押すボタンまで1画面に入れる */
+@media (max-height:620px){.top{margin-bottom:6px}.board{border-width:5px}.board dt,.board dd{padding:3px 8px}.board .count{padding:5px;font-size:16px}.board .count b{font-size:32px}.board .count.ok{font-size:19px}.b.big{min-height:60px;font-size:20px}.go{gap:4px;padding:12px}.go .big{font-size:52px}.go .mid{font-size:26px}.go .b{margin-top:10px}}
+fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr))}.one1{grid-template-columns:minmax(0,1fr)}.two .chk{gap:8px;min-width:0}.two .chk input{margin:0}

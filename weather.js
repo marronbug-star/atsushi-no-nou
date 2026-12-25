@@ -11,8 +11,8 @@ function summary(j,date){var h=j&&j.hourly;if(!h||!h.time)return null;var r={min
   r.min=r.min===null?v:Math.min(r.min,v);r.max=r.max===null?v:Math.max(r.max,v);r.hum=Math.max(r.hum,h.relative_humidity_2m[i]||0);r.rain=Math.max(r.rain,h.precipitation_probability[i]||0);r.wind=Math.max(r.wind,h.wind_speed_10m[i]||0);var c=h.weather_code[i]||0;cnt[c]=(cnt[c]||0)+1;r.worst=Math.max(r.worst,c)});
  Object.keys(cnt).forEach(function(c){if(!cnt[r.code]||cnt[c]>=cnt[r.code])r.code=+c});
  return r.min===null?null:r}
-/* 出張だけの日は、工事の注意を出さない */
-function advice(r,trades){var only=trades.length>0;trades=trades.filter(function(k){return k!=='trip'});var a=[],has=function(k){return !trades.length?!only:trades.indexOf(k)>=0};
+/* 出張や講習だけの日は、工事の注意を出さない */
+function advice(r,trades){var only=trades.length>0;trades=trades.filter(function(k){return k!=='trip'&&k!=='course'});var a=[],has=function(k){return !trades.length?!only:trades.indexOf(k)>=0};
  if(r.min<=5){if(r.min>0&&(trades.length||!only))a.push('5度以下です。固まる・乾くのがとても遅いので、養生に注意。')}
  else if(r.min<=10){if(has('plaster'))a.push('10度以下です。モルタルは固まるのが遅くなります。養生と保温を考えてください。');if(has('paint'))a.push('10度以下です。塗料は乾くのが遅くなります。');if(has('proof'))a.push('10度以下です。防水材は固まるのが遅くなります。')}
  if(r.min<=0)a.push('氷点下です。水や材料を凍らせないように。'+(trades.length||!only?'固まる・乾くのもとても遅くなります。':''));
