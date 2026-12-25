@@ -85,6 +85,19 @@ function unback(s,t){var l=s.sites.filter(function(x){var p=progress(x,'back');r
 function allBack(s,a){var x=site(s,a);if(x)x.items.forEach(function(i){if(i.out)i.back=true})}
 /* 自分で足した物。もう一度打たなくて済むように */
 function own(s,n){var l=[],p=KEYS.reduce(function(a,k){return a.concat(PICK[k].map(function(q){return{name:Array.isArray(q)?q[0]:q}}),DEF[k].map(function(q){return{name:q[0]}}))},[]);function add(i){if(l.length<n&&!has(l,i.name)&&!has(p,i.name))l.push({name:i.name,kind:i.kind})}s.missed.forEach(add);s.sites.slice(-60).reverse().forEach(function(x){x.items.forEach(add)});return l}
+/* 声で言った物。「脚立とバケツ」のように、知っている物だけが並んでいれば分ける */
+function hkey(t){return norm(t).replace(/刷毛/g,'ハケ').replace(/鏝/g,'コテ').replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)}).replace(/[・ト]/g,'')}
+function names(s){var known=[];KEYS.forEach(function(k){PICK[k].forEach(function(p){known.push(Array.isArray(p)?{name:p[0],kind:'material'}:{name:p,kind:'tool'})});s.base[k].forEach(function(b){known.push(b)})});own(s,200).forEach(function(b){known.push(b)});return known}
+/* 書き方だけがちがう、同じ物(はけ・刷毛・ハケ) */
+function known(s,t){var h=hkey(str(t,60));return h?names(s).find(function(b){return hkey(b.name)===h}):null}
+/* 「えーと」「持って行って」のような、物ではない言葉を取る */
+function plain(w){w=w.trim();if(/^(あと|あの|で|じゃあ)$/.test(w))return'';return w.replace(/^(えーと|えっと|ええと|あのー|それと|それから)+/,'').replace(/(を|も|は)?(持って(行って|いって|行け|いけ|きて|来て|こい|け|く)?|用意(して)?|忘れ(ないで|るな|ずに)|お願い(します)?|頼む|ください)+[ねよ]?$/,'').trim()}
+function heard(s,t){t=str(t,200).replace(/[。、,\s]+$/,'');if(!t)return[];var known=names(s),l=[];
+ function find(w){return look(w)||look(w.replace(/^(あと|じゃあ|で|あの)/,'').replace(/(です)?[ねよも]$/,''))}
+ function look(w){var h=hkey(w);return h?known.find(function(b){return hkey(b.name)===h})||known.find(function(b){return b.name.split(/[(・)]/).some(function(q){return q&&hkey(q)===h})}):null}
+ function all(a){var f=a.map(plain).filter(Boolean).map(find);return f.length&&f.every(Boolean)?f:null}
+ var r=all([t])||all(t.split(/[、,。\s]+|と/))||t.split(/[、,。]+/).map(plain).filter(Boolean).map(function(w){return find(w)||{name:str(w,60),kind:'tool'}});
+ r.forEach(function(b){if(!has(l,b.name))l.push({name:b.name,kind:b.kind})});return l}
 /* 同じ仕事で3回以上持って行った物を、多い順に。カード2つは、いつも先頭 */
 function often(s,x,n){var c={},l=[];s.sites.filter(function(y){return y.id!==x.id&&y.trades.some(function(k){return x.trades.indexOf(k)>=0})}).slice(-40).forEach(function(y){y.items.forEach(function(i){if(!i.out||i.src)return;var k='_'+norm(i.name);if(!c[k]){c[k]={name:i.name,kind:i.kind,n:0};l.push(c[k])}c[k].n++})});
  l=l.filter(function(i){return i.n>=3&&!same(i.name,'ETCカード')&&!same(i.name,'ガソリンカード')}).sort(function(a,b){return b.n-a.n}).slice(0,n);return l.length?[{name:'ETCカード',kind:'tool'},{name:'ガソリンカード',kind:'tool'}].concat(l):[]}
@@ -124,5 +137,5 @@ function ics(x){function e(t){return t.replace(/([\\,;])/g,'\\$1')}
 function mapUrl(q,o){q=q+(o.park?' 駐車場あり':'');if(o.place)return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+' '+o.place);
  if(o.pos)return'https://www.google.com/maps/search/'+encodeURIComponent(q)+'/@'+o.pos.la.toFixed(5)+','+o.pos.lo.toFixed(5)+',14z';
  return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
-return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
+return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,heard:heard,known:known,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
 });

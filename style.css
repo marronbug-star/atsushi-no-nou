@@ -110,3 +110,18 @@ fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,
 .told{margin:8px 0 14px;padding:0;list-style:none;counter-reset:n}.told li{counter-increment:n;display:flex;align-items:center;background:var(--card);border-bottom:1px solid var(--line)}.told li::before{content:counter(n);flex:none;width:44px;text-align:center;font-weight:700;color:var(--sub)}.told span{flex:1;min-width:0;padding:10px 4px;font-size:21px;font-weight:700}.told button{flex:none;width:68px;min-height:56px;border:0;border-left:1px solid var(--line);background:none;color:var(--red);font-weight:700}
 .mini .pick{gap:6px;margin:6px 0}.mini .days .b{min-height:52px;padding:3px;line-height:1.2}.same .sub{font-weight:400}
 [data-size=xl] .wx .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:340px){.wx .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mini .days{grid-template-columns:repeat(4,minmax(0,1fr))}.mini .b{font-size:15px;white-space:nowrap;padding:3px 0;min-height:52px}.oth{position:relative;line-height:1.2}.oth.on{background:var(--board);color:var(--chalk)}.oth input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.oth::after{display:none}.chg{display:flex;align-items:center;gap:8px}.chg span{flex:1;min-width:0}.chg .b{min-height:44px;padding:4px 12px;font-size:15px;flex:none}
+@media (max-height:620px){.frh .top{margin-bottom:0}.frh .top .b{min-height:44px}.mini .pick{margin:4px 0}.mini .b{min-height:46px}.frh~.jump{display:none}.frh~h2{margin:6px 0}}
+@media (max-height:480px){.frh{display:flex;align-items:center;gap:8px}.frh h1{display:none}.frh .top{order:2;flex:none}.mini{flex:1;min-width:0}}
+.chg{font-size:16px}.board .chg .b{padding:4px 9px}.go .nx2{font-size:24px;font-weight:700}.go .nxb{min-height:76px;font-size:23px}
+.chg i{font-style:normal;white-space:nowrap}.go button.nxb{color:var(--board)}
+.board .chg .b{min-height:48px}
+@media (max-width:480px){[data-size=xl] .mini .days{grid-template-columns:repeat(2,minmax(0,1fr))}[data-size=xl] .frh .mini{zoom:.8}[data-size=xl] .frh .mini .days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-height:620px){[data-size=xl] .board .chg .b{min-height:39px}[data-size=xl] .board .count{padding:0}[data-size=xl] .board .count b{font-size:26px}[data-size=xl] .board .big{min-height:50px}}
+@media (max-width:340px){.mini .pick{gap:4px}.mini .days{grid-template-columns:4fr 4fr 5fr 5fr}[data-size=xl] .frh .mini .days{grid-template-columns:4fr 4fr 5fr 5fr}.mini .b{font-size:13.5px}}
+@media (max-width:340px){.mini .days,[data-size=xl] .frh .mini .days{grid-template-columns:9fr 9fr 10fr 10fr}}
+@media (max-width:340px){.board dl{grid-template-columns:3em 1fr}.board dt{padding-left:7px;padding-right:4px}.chg{font-size:15px;gap:4px}.board .chg .b{padding:4px 6px}[data-size=xl] .chg{zoom:.8}}
+@media (max-width:480px){[data-size=xl] .chg i{white-space:normal}}
+.frh .top .b{white-space:nowrap;flex:none}@media (max-width:340px){.frh .top h1{font-size:21px}}
+body[data-size=l] .stick{bottom:calc(70px + env(safe-area-inset-bottom))}body[data-size=xl] .stick{bottom:calc(62px + env(safe-area-inset-bottom))}
