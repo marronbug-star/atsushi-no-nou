@@ -33,7 +33,10 @@ var seq=0;
 function id(){return Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,8)}
 function str(v,n){return typeof v==='string'?Array.from(v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').trim()).slice(0,n).join(''):''}
 function norm(s){return s.normalize('NFKC').replace(/\s+/g,'').toLowerCase()}
-function same(a,b){return norm(a)===norm(b)}
+/* 「脚立 2本」は、脚立と同じ物。数は名前の後ろに残す */
+var UNIT='本|個|枚|台|丁|缶|袋|つ|箱|巻き|巻|セット|メートル|リットル|キロ|kg|m',QTY=new RegExp('\\s+[0-9]{1,4}('+UNIT+')$','i');
+function bare(n){return n.replace(QTY,'')}
+function same(a,b){return norm(bare(a))===norm(bare(b))}
 function date(v){if(typeof v!=='string'||!/^\d{4}-\d\d-\d\d$/.test(v))return'';var d=new Date(v+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v?v:''}
 function shift(v,n){var d=new Date(v+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function geo(v){return v&&typeof v.la==='number'&&typeof v.lo==='number'&&Math.abs(v.la)<=90&&Math.abs(v.lo)<=180?{la:v.la,lo:v.lo}:null}
@@ -84,22 +87,42 @@ function autoName(d){var t=trades(d.trades),c=t.filter(function(k){return k!=='t
 function unback(s,t){var l=s.sites.filter(function(x){var p=progress(x,'back');return x.date&&x.date<t&&x.date>=shift(t,-7)&&p.total&&p.left});return l.sort(function(a,b){return a.date<b.date?1:-1})[0]}
 function allBack(s,a){var x=site(s,a);if(x)x.items.forEach(function(i){if(i.out)i.back=true})}
 /* 自分で足した物。もう一度打たなくて済むように */
-function own(s,n){var l=[],p=KEYS.reduce(function(a,k){return a.concat(PICK[k].map(function(q){return{name:Array.isArray(q)?q[0]:q}}),DEF[k].map(function(q){return{name:q[0]}}))},[]);function add(i){if(l.length<n&&!has(l,i.name)&&!has(p,i.name))l.push({name:i.name,kind:i.kind})}s.missed.forEach(add);s.sites.slice(-60).reverse().forEach(function(x){x.items.forEach(add)});return l}
-/* 声で言った物。「脚立とバケツ」のように、知っている物だけが並んでいれば分ける */
+function own(s,n){var l=[],p=KEYS.reduce(function(a,k){return a.concat(PICK[k].map(function(q){return{name:Array.isArray(q)?q[0]:q}}),DEF[k].map(function(q){return{name:q[0]}}))},[]);function add(i){if(l.length<n&&!has(l,i.name)&&!has(p,i.name))l.push({name:bare(i.name),kind:i.kind})}s.missed.forEach(add);s.sites.slice(-60).reverse().forEach(function(x){x.items.forEach(add)});return l}
+/* ここから、声と字で言った物の聞き分け。書き方のちがい(はけ・刷毛・ハケ)と、よくある呼び名をそろえる */
 function hkey(t){return norm(t).replace(/刷毛/g,'ハケ').replace(/鏝/g,'コテ').replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)}).replace(/[・ト]/g,'')}
-function names(s){var known=[];KEYS.forEach(function(k){PICK[k].forEach(function(p){known.push(Array.isArray(p)?{name:p[0],kind:'material'}:{name:p,kind:'tool'})});s.base[k].forEach(function(b){known.push(b)})});own(s,200).forEach(function(b){known.push(b)});return known}
-/* 書き方だけがちがう、同じ物(はけ・刷毛・ハケ) */
-function known(s,t){var h=hkey(str(t,60));return h?names(s).find(function(b){return hkey(b.name)===h}):null}
+var CALL={'かくはん機':'撹拌機 攪拌機 かくはんき ハンドミキサー','インパクトドライバー':'インパクト インパクトドライバ','ETCカード':'ETC','ガソリンカード':'ガソカード 給油カード','養生テープ':'養生 ようじょうテープ','スケール(巻尺)':'巻き尺 まきじゃく メジャー','材料(モルタル・しっくいなど)':'漆喰 しっくい','脚立':'きゃたつ','台車':'だいしゃ','発電機':'はつでんき','投光器':'とうこうき 投光機','図面':'ずめん','延長コード':'えんちょうコード','高圧洗浄機':'高圧洗浄 こうあつせんじょうき','ほうき・ちりとり':'箒 塵取り','墨つぼ・チョーク':'墨壺 すみつぼ','ブルーシート':'ブルシート','マスカー':'マスカ','ウエス':'ウェス 雑巾','霧吹き':'霧ふき きりふき','丸ノコ':'丸鋸 丸のこ','ハンマー':'金槌 かなづち トンカチ','一輪車':'ネコ 猫車 いちりんしゃ','シーリングガン':'コーキングガン','シーリング材':'コーキング コーキング材','ケレン棒':'ケレン','サンドペーパー':'紙やすり ペーパー','カギ(車・現場)':'鍵 車の鍵','ジェットヒーター':'ヒーター','雨具':'カッパ 合羽','コテ各種':'コテ','フネ':'トロ舟 舟','水平器':'すいへいき 水平機','はかり':'秤','掃除機・ブロワー':'ブロアー ブロワ','結束バンド':'インシュロック','トーチバーナー':'バーナー','含水率計':'含水計','作業着の替え':'作業着'};
+function names(s,my){var l=[];KEYS.forEach(function(k){PICK[k].forEach(function(p){l.push(Array.isArray(p)?{name:p[0],kind:'material'}:{name:p,kind:'tool'})});s.base[k].forEach(function(b){l.push(b)})});if(my!==false)own(s,200).forEach(function(b){l.push(b)});return l}
+/* 呼び名 → 物 */
+function dict(l){var d={};function put(w,b){var h=hkey(w);if(h.length>1&&!d['_'+h])d['_'+h]=b}
+ l.forEach(function(b){put(b.name,b)});l.forEach(function(b){if(CALL[b.name])CALL[b.name].split(' ').forEach(function(w){put(w,b)});b.name.split(/[(・)]/).forEach(function(w){put(w.replace(/など$/,''),b)})});return d}
+var KAN={一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9},HITO={ヒツ:1,フタツ:2,ミッツ:3,ヨッツ:4,イツツ:5},UNI={ツ:'つ',巻キ:'巻き',セッ:'セット',メール:'メートル',リッル:'リットル',コ:'個'};
+function num(t){if(/^\d+$/.test(t))return +t;var m=/^([一二三四五六七八九])?(十)?([一二三四五六七八九])?$/.exec(t);return !m?0:m[2]?(m[1]?KAN[m[1]]:1)*10+(m[3]?KAN[m[3]]:0):m[3]?0:KAN[m[1]]||0}
+/* 知っている物だけでできた言葉なら、1つずつに分ける。間に「と・に・や・あと」が入ってもよい */
+function cut(d,t){var h=hkey(t),n=h.length,no={},q=/^ヲ?(ヒツ|フタツ|ミッツ|ヨッツ|イツツ|(\d{1,4}|[一二三四五六七八九十]{1,3})(本|個|枚|台|丁|缶|袋|ツ|箱|巻キ|巻|セッ|メール|リッル|キロ|kg|m|コ))/,j=/^(ソレカラ|ソレ|アア|ア|ヤ|ニ|モ|ヲ|ハ|ネ|ヨ|デス|デ|、|。)/;
+ function go(i,has){if(i>=n)return[];if(no[i])return null;var k,r,m,e,b;for(k=Math.min(n,i+30);k>i+1;k--)if(b=own2(d,'_'+h.slice(i,k))){m=q.exec(h.slice(k));if(m&&(r=go(k+m[0].length,true))){e=HITO[m[1]]?HITO[m[1]]+'つ':num(m[2])?num(m[2])+(UNI[m[3]]||m[3]):'';if(e)return[{name:bare(b.name)+' '+e,kind:b.kind}].concat(r)}if(r=go(k,true))return[{name:b.name,kind:b.kind}].concat(r)}
+  if(has&&(m=j.exec(h.slice(i)))&&(r=go(i+m[0].length,true)))return r;no[i]=1;return null}
+ var r=go(0,false);return r&&r.length?r:null}
+function own2(d,k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null}
+/* 書き方や呼び名だけがちがう、同じ物 */
+function known(s,t){t=str(t,60);var l=t&&cut(dict(names(s)),t);return l&&l.length===1?l[0]:null}
 /* 「えーと」「持って行って」のような、物ではない言葉を取る */
-function plain(w){w=w.trim();if(/^(あと|あの|で|じゃあ)$/.test(w))return'';return w.replace(/^(えーと|えっと|ええと|あのー|それと|それから)+/,'').replace(/(を|も|は)?(持って(行って|いって|行け|いけ|きて|来て|こい|け|く)?|用意(して)?|忘れ(ないで|るな|ずに)|お願い(します)?|頼む|ください)+[ねよ]?$/,'').trim()}
-function heard(s,t){t=str(t,200).replace(/[。、,\s]+$/,'');if(!t)return[];var known=names(s),l=[];
- function find(w){return look(w)||look(w.replace(/^(あと|じゃあ|で|あの)/,'').replace(/(です)?[ねよも]$/,''))}
- function look(w){var h=hkey(w);return h?known.find(function(b){return hkey(b.name)===h})||known.find(function(b){return b.name.split(/[(・)]/).some(function(q){return q&&hkey(q)===h})}):null}
- function all(a){var f=a.map(plain).filter(Boolean).map(find);return f.length&&f.every(Boolean)?f:null}
- var r=all([t])||all(t.split(/[、,。\s]+|と/))||t.split(/[、,。]+/).map(plain).filter(Boolean).map(function(w){return find(w)||{name:str(w,60),kind:'tool'}});
- r.forEach(function(b){if(!has(l,b.name))l.push({name:b.name,kind:b.kind})});return l}
+function plain(w){w=w.trim();if(/^(あと|あの|で|じゃあ|やっぱり?)$/.test(w))return'';return w.replace(/^(えーと|えっと|ええと|あのー|それと|それから|やっぱり?)+/,'').replace(/(を|も|は)?((持って|積んで|入れて|載せて|用意して|頼んで)?(持って)?(行って|いって|行け|いけ|きて|来て|こい|おいて|って)(ください|くれ)?|持ってけ?|持ってく|積んで(くれ)?|入れて(くれ)?|載せて(くれ)?|用意(して)?|忘れ(ないで|るな|ずに)|お願い(します)?|よろしく|頼むわ?|ください)+[ねよな]?$/,'').trim()}
+var OFF=/(は|を|も|が)?(もう|やっぱり?)?(いらない|要らない|いりません|要りません|いらん|なし|無し|やめて|やめる|やめた|やめ|外して|はずして)(です|ね|よ|わ|で|いい)*$/;
+function heard(s,t){t=str(t,200).replace(/[。、,\s]+$/,'');if(!t)return[];var pd=dict(names(s,false)),d=dict(names(s)),l=[];
+ function some(w){return cut(pd,w)||cut(d,w)||cut(d,w.replace(/^(えーと|えっと|じゃあ|あと|あの|で|やっぱり?)/,''))}
+ /* 知っている物を、前と後ろから取り出す。残りは、言ったまま1つ */
+ function part(w){w=w.trim();if(!w)return[];var r=some(w),p=plain(w),i,a,b,x;if(r)return r;if(p!==w){if(!p)return[];if(r=some(p))return r}
+  for(i=1;i<p.length-1;i++)if(/[と\s]/.test(p[i])){a=p.slice(0,i);b=p.slice(i+1);if(x=some(a))return x.concat(part(b));if(x=some(b))return part(a).concat(x)}
+  return[{name:str(p,60),kind:'tool'}]}
+ t=t.replace(/(いらない|要らない|いりません|なし|無し|やめて|外して)(です|ね|よ|わ|で)?\s+/g,'$1、');
+ t.split(/[、,。]+/).forEach(function(w){var o=OFF.exec(w.trim()),x,c,i;if(o){w=w.trim().slice(0,o.index);if(!w.trim())return;for(i=w.length-1;i>0;i--)if(/[\s]/.test(w[i])&&(x=some(w.slice(i+1)))){part(w.slice(0,i)).forEach(function(b){add(b)});return x.forEach(function(b){add(b,true)})}if(x=some(w))return x.forEach(function(b){add(b,true)});w+=o[0]}part(w).forEach(function(b){add(b)})});
+ function add(b,off){var o=l.find(function(q){return same(q.name,b.name)}),n={name:b.name,kind:b.kind};if(off)n.off=true;if(o){if(QTY.test(n.name)||off){l[l.indexOf(o)]=n}}else l.push(n)}
+ return l}
+/* 聞き分けた物を、リストに入れる・外す。何をしたかを返す */
+function put(s,a,l){var r={add:[],num:[],off:[],none:[],dup:[],why:''};l.forEach(function(q){var x=site(s,a),i,z;if(!x){r.why='gone';return}i=x.items.find(function(e){return same(e.name,q.name)});if(q.off){if(i){removeItem(s,a,i.id);r.off.push(i.name)}else r.none.push(q.name);return}
+ z=addItem(s,a,q.name,q.kind,false);if(z==='ok')r.add.push(q.name);else if(z==='num')r.num.push(q.name);else if(z==='dup')r.dup.push(q.name);else r.why=z});return r}
 /* 同じ仕事で3回以上持って行った物を、多い順に。カード2つは、いつも先頭 */
-function often(s,x,n){var c={},l=[];s.sites.filter(function(y){return y.id!==x.id&&y.trades.some(function(k){return x.trades.indexOf(k)>=0})}).slice(-40).forEach(function(y){y.items.forEach(function(i){if(!i.out||i.src)return;var k='_'+norm(i.name);if(!c[k]){c[k]={name:i.name,kind:i.kind,n:0};l.push(c[k])}c[k].n++})});
+function often(s,x,n){var c={},l=[];s.sites.filter(function(y){return y.id!==x.id&&y.trades.some(function(k){return x.trades.indexOf(k)>=0})}).slice(-40).forEach(function(y){y.items.forEach(function(i){if(!i.out||i.src)return;var k='_'+norm(bare(i.name));if(!c[k]){c[k]={name:bare(i.name),kind:i.kind,n:0};l.push(c[k])}c[k].n++})});
  l=l.filter(function(i){return i.n>=3&&!same(i.name,'ETCカード')&&!same(i.name,'ガソリンカード')}).sort(function(a,b){return b.n-a.n}).slice(0,n);return l.length?[{name:'ETCカード',kind:'tool'},{name:'ガソリンカード',kind:'tool'}].concat(l):[]}
 function editSite(s,i,d){var x=site(s,i);if(!x)return;
  if('name'in d)x.name=str(d.name,60)||'名前なしの現場';if('date'in d)x.date=date(d.date);if('place'in d)x.place=str(d.place,80);if('geo'in d)x.geo=geo(d.geo);spot(x);
@@ -111,9 +134,9 @@ function toggle(s,a,b,w,today){var x=site(s,a),i=item(s,a,b);if(!i)return;
  if(w==='back'){if(i.out)i.back=!i.back}else{var first=!x.items.some(function(q){return q.out});i.out=!i.out;if(!i.out)i.back=false;else if(first||!x.checkedOn)x.checkedOn=date(today);if(!x.items.some(function(q){return q.out}))x.checkedOn=''}
  return i}
 function toggleMissed(s,a,b){var i=item(s,a,b);if(!i)return;i.missed=!i.missed;var m=s.missed.find(function(q){return same(q.name,i.name)});
- if(i.missed){i.out=i.back=false;if(m)m.n++;else s.missed.push({name:i.name,kind:i.kind,n:1});var x=site(s,a);if(!x.items.some(function(q){return q.out}))x.checkedOn=''}else if(m&&--m.n<1)s.missed.splice(s.missed.indexOf(m),1);
+ if(i.missed){i.out=i.back=false;if(m)m.n++;else s.missed.push({name:bare(i.name),kind:i.kind,n:1});var x=site(s,a);if(!x.items.some(function(q){return q.out}))x.checkedOn=''}else if(m&&--m.n<1)s.missed.splice(s.missed.indexOf(m),1);
  return i}
-function addItem(s,a,n,k,always){var x=site(s,a);n=str(n,60);if(!n)return'empty';if(!x)return'gone';if(has(x.items,n))return'dup';if(x.items.length>=500)return'full';
+function addItem(s,a,n,k,always){var x=site(s,a);n=str(n,60);if(!n)return'empty';if(!x)return'gone';var o=x.items.find(function(i){return same(i.name,n)});if(o){if(!QTY.test(n)||norm(o.name)===norm(n))return'dup';/* 数が変わったら、積み直してもらう */o.name=n;o.out=o.back=false;return'num'}if(x.items.length>=500)return'full';
  x.items.push({id:id(),name:n,kind:kind(k),src:'',out:false,back:false,missed:false});if(always&&s.base.common.length<500&&!has(s.base.common,n))s.base.common.push({name:n,kind:kind(k)});return'ok'}
 /* まだ積んでいない物を、全部外す */
 function clearPick(s,a){var x=site(s,a);if(x)x.items=x.items.filter(function(i){return i.out||i.missed})}
@@ -137,5 +160,5 @@ function ics(x){function e(t){return t.replace(/([\\,;])/g,'\\$1')}
 function mapUrl(q,o){q=q+(o.park?' 駐車場あり':'');if(o.place)return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+' '+o.place);
  if(o.pos)return'https://www.google.com/maps/search/'+encodeURIComponent(q)+'/@'+o.pos.la.toFixed(5)+','+o.pos.lo.toFixed(5)+',14z';
  return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
-return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,heard:heard,known:known,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
+return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,heard:heard,put:put,known:known,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
 });
