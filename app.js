@@ -81,27 +81,29 @@ function missQ(){var r=rec();return allQ().filter(function(q){return r[q[0]]===0
 function qFind(t){return allQ().find(function(q){return q[0]===t})}
 function qName(k){return k==='miss'?'まちがえた問題':k}
 /* 暗記(m)は、答えを先に見せる。進み具合はテストと別に残す */
-function isM(){return (V.st||'mem')==='mem'}
-function qSave(){var z=V.quiz;if(z&&!z.side)putJ(z.m?MZ:ZK,z&&z.n<z.l.length?{k:z.k,t:z.l.map(function(q){return q[0]}),n:z.n,ok:z.ok,ng:z.ng,done:z.done}:null)}
-function qBack(m){var z=getJ(m?MZ:ZK);if(!z||!Array.isArray(z.t))return null;var l=z.t.map(qFind);if(!l.length||l.some(function(q){return !q})||typeof z.n!=='number'||z.n%1||z.n<0||z.n>=l.length)return null;return{m:!!m,k:z.k,l:l,n:z.n,ok:Math.max(0,Math.min(z.n+1,Math.floor(+z.ok)||0)),ng:Array.isArray(z.ng)?z.ng.filter(qFind):[],done:typeof z.done==='boolean'?z.done:null}}
+function isM(){return (V.st||'q')==='mem'}
+function qNg(z){return z.l.filter(function(q,i){return z.a[i]!==q[1]})}
+function qSave(){var z=V.quiz;if(z&&!z.side)putJ(z.m?MZ:ZK,z&&z.n<z.l.length?{k:z.k,t:z.l.map(function(q){return q[0]}),n:z.n,a:z.a}:null)}
+function qBack(m){var z=getJ(m?MZ:ZK);if(!z||!Array.isArray(z.t))return null;var l=z.t.map(qFind);if(!l.length||l.some(function(q){return !q})||typeof z.n!=='number'||z.n%1||z.n<0||z.n>=l.length)return null;var n=z.n,a=[];if(!m){if(Array.isArray(z.a))a=z.a.slice(0,l.length);else{/* 前の版の「続き」を引きつぐ */if(typeof z.done==='boolean')n++;var g=Array.isArray(z.ng)?z.ng:[];a=l.slice(0,n).map(function(q){return g.indexOf(q[0])<0?q[1]:!q[1]})}for(var i=0;i<n;i++)if(typeof a[i]!=='boolean')return null;if(n>=l.length)return null}return{m:!!m,k:z.k,l:l,n:n,a:a}}
 /* side=ほかの問題が途中のとき。その「続き」を消さないよう、残さない */
 /* 同じ問題は、その仕事を全部やり終わるまで出さない */
 function qLeft(k,m){var p=getJ(m?ML:LK)||{};return Study.Q[k].filter(function(q){return !p[q[0]]}).length}
 function qStart(k,only){var m=isM(),lk=m?ML:LK,b=!only&&qBack(m),p={},l=only||(k==='miss'?missQ():Study.Q[k]);if(b&&b.k===k){V.quiz=b;return draw(true)}if(!l||!l.length)return toast('まちがえた問題は、まだありません。');
  if(!only&&k!=='miss'){p=getJ(lk)||{};if(!qLeft(k,m)){l.forEach(function(q){delete p[q[0]]});putJ(lk,p)}}
- V.quiz={m:m,k:k,l:Study.pick(l,p,m&&k==='miss'?l.length:STEP),n:0,ok:0,ng:[],done:null,side:!!only&&!!qBack(m)};qSave();draw(true)}
+ V.quiz={m:m,k:k,l:Study.pick(l,p,m&&k==='miss'?l.length:STEP),n:0,a:[],side:!!only&&!!qBack(m)};qSave();draw(true)}
 function bar(n,t){return'<span class="prog" aria-hidden="true"><i style="width:'+Math.round(n/t*100)+'%"></i></span>'}
 function memView(z,t){var h,q,end;if(z.n>=t){end=z.k==='miss'||!qLeft(z.k,true);return'<h1>'+qName(z.k)+'</h1><section class="board"><div class="count ok">'+t+'問 見ました</div></section>'+(end&&z.k!=='miss'?'<p><strong>全部の問題を見ました。</strong></p>':'')+btn('quiz',end?'もう一度はじめから':'次の問題へ','main wide','data-v="'+z.k+'"')+'<div class="quit">'+btn('qtest','今の'+t+'問をテストする','wide')+'</div><div class="quit">'+btn('qend','戻る','wide')+'</div>'}
  q=z.l[z.n];return'<div class="top"><h1>'+qName(z.k)+'</h1><strong class="qn">'+(z.n+1)+' / '+t+'</strong></div>'+bar(z.n+1,t)+'<div class="card q"><p>'+q[0]+'</p></div><div class="card res '+(q[1]?'good':'bad')+'"><strong>答え '+(q[1]?'○ 正しい':'× まちがい')+'</strong><p>'+q[2]+'</p></div>'+btn('qnext',z.n+1<t?'次へ':'終わり','main wide')+'<div class="row quit">'+(z.n?btn('qprev','前へ'):'')+btn('qend','やめる')+'</div>'}
-function quizView(){var z=V.quiz,t=z.l.length,h;if(z.m)return memView(z,t);
- if(z.n>=t){var ng=z.ng.length,end=z.k==='miss'?!missQ().length:!qLeft(z.k);h='<h1>'+qName(z.k)+'</h1><section class="board"><div class="count ok">'+t+'問中 '+z.ok+'問 正解</div></section>'+(end?'<p><strong>'+(z.k==='miss'?'まちがえた問題は、なくなりました。':'全部の問題が終わりました。')+'</strong></p>':'');
-  return h+(end&&z.k==='miss'?'':btn('quiz',end?'もう一度はじめから':'次の問題へ','main wide','data-v="'+z.k+'"'))+(ng?'<div class="quit">'+btn('qsee','まちがえた'+ng+'問の答えを見る','wide')+'</div><div class="quit">'+btn('qagain','まちがえた'+ng+'問をもう一度','wide')+'</div>':'')+'<div class="quit">'+btn('qend','戻る','wide')+'</div>'}
- var q=z.l[z.n];h='<div class="top"><h1>'+qName(z.k)+'</h1><strong class="qn">'+(z.n+1)+' / '+t+'</strong></div>'+bar(z.n+(z.done===null?0:1),t)+'<div class="card q"><p>'+q[0]+'</p></div>';
- if(z.done===null)h+='<div class="ox">'+btn('ans','○','','data-v="1" aria-label="まる(正しい)"')+btn('ans','×','','data-v="0" aria-label="ばつ(まちがい)"')+'</div>';
- else h+='<div class="card res '+(z.done?'good':'bad')+'" role="alert"><strong>'+(z.done?'正解':'ざんねん')+'。答えは '+(q[1]?'○':'×')+'</strong><p>'+q[2]+'</p></div>'+btn('qnext',z.n+1<t?'次へ':'結果を見る','main wide');
- return h+'<div class="quit">'+btn('qend','やめる','wide')+'</div>'}
-function stSeg(){return'<div class="seg">'+[['mem','暗記'],['q','テスト'],['past','過去問'],['plan','予定']].map(function(x){return'<button type="button" data-a="sttab" data-v="'+x[0]+'" aria-pressed="'+((V.st||'mem')===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'}
-function stQ(){var mm=isM(),b=qBack(mm),m=missQ().length;return Object.keys(Study.Q).map(function(k){var t=Study.Q[k].length,d=t-qLeft(k,mm),on=b&&b.k===k;return'<button type="button" class="small kind" data-a="quiz" data-v="'+k+'"><span><strong>'+k+'</strong>'+bar(d,t)+'</span><span class="n">'+(on?'続きから':d===t?'全部終わり':d+'/'+t)+'</span></button>'}).join('')+(m?btn('quiz','まちがえた問題('+m+')','wide','data-v="miss"'):'')+'<p class="sub">'+(mm?'答えがいっしょに出ます。':'○か×で答えます。')+'アプリで作った練習問題です。</p>'}
+/* テストは、最後にまとめて答え合わせする。途中では正解を見せない */
+function quizView(){var z=V.quiz,t=z.l.length,mark=function(b){return b?'○':'×'};if(z.m)return memView(z,t);
+ if(z.n>=t){var ng=qNg(z),n=ng.length,ok=t-n,pt=Math.round(ok/t*100),end=z.k==='miss'?!missQ().length:!qLeft(z.k);
+  return'<h1>'+qName(z.k)+' 結果</h1><section class="board score" role="status"><p class="pt"><b>'+pt+'</b>点</p><p>'+t+'問中 '+ok+'問 正解</p><p class="say">'+(n?pt>=80?'すごい！':pt>=60?'あと少し！':'もう一回いこう！':'全問正解！')+'</p></section>'+(end?'<p><strong>'+(z.k==='miss'?'まちがえた問題は、なくなりました。':'全部の問題が終わりました。')+'</strong></p>':'')+
+  (n?'<h2>まちがえた所('+n+'問)</h2>'+ng.map(function(q){return'<div class="card res bad ng"><p class="qt">'+q[0]+'</p><p><strong>答えは '+mark(q[1])+'</strong> <span class="sub">(あなたは '+mark(!q[1])+')</span></p><p>'+q[2]+'</p></div>'}).join(''):'')+
+  '<div class="row stick">'+(n?btn('qagain','まちがえた'+n+'問をもう一度'):'')+(end&&z.k==='miss'?'':btn('quiz',end?'もう一度はじめから':'次の問題へ','main','data-v="'+z.k+'"'))+'</div>'+btn('qend','戻る','wide')}
+ var q=z.l[z.n],a=z.a[z.n],on=function(v){return a===undefined?'':' aria-pressed="'+(a===v)+'"'};
+ return'<div class="top"><h1>'+qName(z.k)+'</h1><strong class="qn">'+(z.n+1)+' / '+t+'</strong></div>'+bar(z.n,t)+'<div class="card q"><p>'+q[0]+'</p></div><div class="ox">'+btn('ans','○','','data-v="1" aria-label="まる(正しい)"'+on(true))+btn('ans','×','','data-v="0" aria-label="ばつ(まちがい)"'+on(false))+'</div><div class="row quit">'+(z.n?btn('qprev','前の問題へ'):'')+btn('qend','やめる')+'</div>'}
+function stSeg(){return'<div class="seg">'+[['q','テスト'],['mem','暗記'],['past','過去問'],['plan','予定']].map(function(x){return'<button type="button" data-a="sttab" data-v="'+x[0]+'" aria-pressed="'+((V.st||'q')===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'}
+function stQ(){var mm=isM(),b=qBack(mm),m=missQ().length;return Object.keys(Study.Q).map(function(k){var t=Study.Q[k].length,d=t-qLeft(k,mm),on=b&&b.k===k;return'<button type="button" class="small kind" data-a="quiz" data-v="'+k+'"><span><strong>'+k+'</strong>'+bar(d,t)+'</span><span class="n">'+(on?'続きから':d===t?'全部終わり':d+'/'+t)+'</span></button>'}).join('')+(m?btn('quiz','まちがえた問題('+m+')','wide','data-v="miss"'):'')+'<p class="sub">'+(mm?'答えがいっしょに出ます。':'○か×で答えて、最後に答え合わせします。')+'アプリで作った練習問題です。</p>'}
 /* 公式の過去問(学科)。仕事と級を選ぶと、まだの年度を1つずつ出す */
 function pastNow(){var y=obj(getJ(YK)),d=obj(y.done),yw=obj(y.w),yg=obj(y.g),p=typeof y.p==='string'&&own(Study.PQ,y.p)?y.p:'左官',ws=Study.works(p),w=ws.find(function(x){return x.name===yw[p]})||ws[0],g=own(w.g,String(yg[p]))?+yg[p]:w.g[2]?2:+Object.keys(w.g)[0],l=w.g[g].map(function(e){return{e:e,url:Study.pastUrl(e[4],e),id:[p,w.name,g,e[0]].join('/')}});return{yw:yw,yg:yg,d:d,p:p,ws:ws,w:w,g:g,l:l,next:l.find(function(x){return !d[x.id]})}}
 function pastSet(f){var c=pastNow(),y={p:c.p,w:c.yw,g:c.yg,done:c.d};f(y,c);putJ(YK,y);shown=Date.now();draw()}
@@ -233,10 +235,10 @@ leg:function(d){V.leg=d.v;V.edit=false;draw()},edit:function(){V.edit=!V.edit;dr
 tog:function(d,e){var n=Date.now();if(quick(lastTap)&&A.last===d.i)return;lastTap=n;A.last=d.i;change(function(s){C.toggle(s,d.s,d.i,V.leg,today())});var x=C.site(S,d.s);V.ok=V.leg==='out'&&x&&C.progress(x,'out').done?d.s:'';draw()},okclose:function(){V.ok='';draw()},
 fbkind:function(d){fb.kind=d.v;draw()},fbsend:fbSend,
 gas:function(){var on=!gasOn();putS(GK,on?'1':'0');if(on)gasStart();else gasStop();draw()},gasok:function(){$('gas').hidden=true},
-quiz:function(d){qStart(d.v)},qend:function(){qSave();V.quiz=null;draw(true)},qagain:function(){var z=V.quiz;qStart(z.k,z.ng.map(qFind).filter(Boolean))},
-ans:function(d){var z=V.quiz;if(!z||z.done!==null)return;var q=z.l[z.n],r=rec();z.done=(d.v==='1')===q[1];if(z.done)z.ok++;else z.ng.push(q[0]);r[q[0]]=z.done?1:0;putJ(RK,r);var lp=getJ(LK)||{};lp[q[0]]=1;putJ(LK,lp);qSave();lastTap=Date.now();draw();var e=document.querySelector('[data-a=qnext]');if(e)e.scrollIntoView({block:'nearest'})},
-qsee:function(){var l=V.quiz.ng.map(qFind).filter(Boolean);V.st='mem';qStart('miss',l)},qtest:function(){var l=V.quiz.l,k=V.quiz.k;V.st='q';qStart(k,l)},qprev:function(){var z=V.quiz;if(z&&z.m&&z.n>0){z.n--;qSave();draw(true)}},
-qnext:function(){var z=V.quiz;if(z&&z.m){if(z.n<z.l.length){var lp=getJ(ML)||{};lp[z.l[z.n][0]]=1;putJ(ML,lp);z.n++;qSave();draw(true)}return}if(!z||z.done===null||quick(lastTap))return;z.n++;z.done=null;qSave();draw(true)},
+quiz:function(d){qStart(d.v)},qend:function(){qSave();V.quiz=null;draw(true)},qagain:function(){var z=V.quiz;qStart(z.k,qNg(z))},
+ans:function(d){var z=V.quiz;if(!z||z.m||z.n>=z.l.length)return;var q=z.l[z.n],r=rec(),v=d.v==='1';z.a[z.n]=v;r[q[0]]=v===q[1]?1:0;putJ(RK,r);var lp=getJ(LK)||{};lp[q[0]]=1;putJ(LK,lp);z.n++;qSave();draw(true)},
+qtest:function(){var l=V.quiz.l,k=V.quiz.k;V.st='q';qStart(k,l)},qprev:function(){var z=V.quiz;if(z&&z.n>0&&z.n<z.l.length){z.n--;qSave();draw(true)}},
+qnext:function(){var z=V.quiz;if(z&&z.m){if(z.n<z.l.length){var lp=getJ(ML)||{};lp[z.l[z.n][0]]=1;putJ(ML,lp);z.n++;qSave();draw(true)}}},
 sttab:function(d){V.st=d.v;draw(true)},pttab:function(d){pastSet(function(y){y.p=d.v})},pgrade:function(d){pastSet(function(y,c){y.g[c.p]=+d.v})},
 ydone:function(d){pastSet(function(y){y.done[d.v]=1});toast('終わった印を付けました。',function(){pastSet(function(y){delete y.done[d.v]})})},yagain:function(){pastSet(function(y,c){c.l.forEach(function(x){delete y.done[x.id]})})},
 size:function(d){try{localStorage.setItem(SK,d.v)}catch(e){}document.body.dataset.size=d.v;draw()},
@@ -271,7 +273,7 @@ base:function(d,form){var k=d.k,n=C.str($('b-'+k).value,60),m=$('bm-'+k).checked
 stay:function(d,form){var n=C.str($('t-name').value,60),raw=$('t-price').value.trim(),p=C.price(raw);if(!n)return toast('ホテルの名前を入れてください。');if(raw&&!p)return toast('金額は数字で入れてください。');var t={id:C.id(),name:n,date:C.date($('t-date').value),price:p};change(function(s){s.stays.push(t)});form.reset();draw();toast('泊まった記録を残しました。')}
 };
 /* 画面が変わった直後の2度押しは、下に来た別のボタンに当てない */
-var ONCE={qsee:1,qtest:1,qprev:1,quiz:1,ans:1,qnext:1,qagain:1,ydone:1,yagain:1};
+var ONCE={qtest:1,qprev:1,quiz:1,ans:1,qnext:1,qagain:1,ydone:1,yagain:1};
 function twice(e,b){var p=tapXY,q=e.detail>0?[e.clientX,e.clientY]:null;tapXY=q;return quick(shown)&&!!(b&&ONCE[b.dataset.a]||p&&q&&Math.abs(p[0]-q[0])<40&&Math.abs(p[1]-q[1])<40)}
 window.addEventListener('popstate',back);
 document.addEventListener('click',function(e){if(twice(e,e.target.closest('[data-a]'))&&!e.target.closest('nav')){e.preventDefault();return}if(e.target.closest('[data-rem]'))putS(EK,'1');var l=e.target.closest('a[data-q]');if(l){l.href=link(l.getAttribute('data-q'));return}var b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b.dataset,e)});

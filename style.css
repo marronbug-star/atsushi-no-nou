@@ -83,3 +83,7 @@ textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:1
 /* 小さい画面では、次に押すボタンまで1画面に入れる */
 @media (max-height:620px){.top{margin-bottom:6px}.board{border-width:5px}.board dt,.board dd{padding:3px 8px}.board .count{padding:5px;font-size:16px}.board .count b{font-size:32px}.board .count.ok{font-size:19px}.b.big{min-height:60px;font-size:20px}.go{gap:4px;padding:12px}.go .big{font-size:52px}.go .mid{font-size:26px}.go .b{margin-top:10px}}
 fieldset{min-width:0}.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr))}.one1{grid-template-columns:minmax(0,1fr)}.two .chk{gap:8px;min-width:0}.two .chk input{margin:0}
+/* 勉強の結果。点数をドーンと出す */
+.score{text-align:center;padding:14px 10px;font-weight:700}.score p{margin:0;font-size:20px}.score .pt{font-size:34px;color:var(--mark);animation:don .5s cubic-bezier(.2,1.6,.4,1)}.score .pt b{font-size:104px;line-height:1.1}.score .say{font-size:26px;margin-top:4px}.ng .qt{font-weight:700}.ox .b[aria-pressed=true]{background:var(--board);color:var(--chalk)}
+@keyframes don{from{transform:scale(.2);opacity:0}}@media (prefers-reduced-motion:reduce){.score .pt{animation:none}}
+.stick{box-shadow:0 14px 0 var(--wall);margin-bottom:14px;z-index:1}
