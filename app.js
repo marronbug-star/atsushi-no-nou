@@ -2,7 +2,15 @@
 (function(){
 'use strict';
 var C=window.Core,K='atsushi_v1',$=function(i){return document.getElementById(i)};
-var S,dirty=false,V={tab:'home',site:'',leg:'out',edit:false,near:'here',town:'',pos:null,posMsg:'',form:null},undo=null,tt=0,lastTap=0,seenDay='';
+var S,dirty=false,V={tab:'home',site:'',leg:'out',edit:false,near:'here',town:'',pos:null,posMsg:'',form:null},undo=null,tt=0,lastTap=0,seenDay='',shown=0,tapXY=null,drawn=null;
+/* 時計が戻っても押せなくならないよう、差がマイナスなら「素早い」と見なさない */
+function quick(t){var d=Date.now()-t;return d>=0&&d<350}
+function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function obj(v){return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+/* 保存できないスマホでは、開いている間だけ覚える */
+var mem={};
+function getS(k){if(own(mem,k))return mem[k];try{return localStorage.getItem(k)}catch(e){return null}}
+function putS(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);delete mem[k]}catch(e){mem[k]=v}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function dstr(v){if(!v)return'日付なし';var t=today(),p=v.split('-'),w='日月火水木金土'[new Date(v+'T00:00:00Z').getUTCDay()],s=(p[0]===t.slice(0,4)?'':p[0]+'年')+(+p[1])+'月'+(+p[2])+'日('+w+')';return v===t?'今日 '+s:v===C.shift(t,1)?'明日 '+s:v===C.shift(t,-1)?'昨日 '+s:s}
@@ -12,6 +20,7 @@ function warn(t){$('warn').textContent=t;$('warn').hidden=!t}
 function load(){var t;try{t=localStorage.getItem(K)}catch(e){warn('このブラウザでは記録を残せません。閉じると消えます。');dirty=true;return S||C.fresh()}
  if(!t)return C.fresh();
  try{return C.parse(t)}catch(e){try{localStorage.setItem(K+'_broken',t)}catch(x){}toast('記録が読めませんでした。元の中身は別に残してあります。');return C.fresh()}}
+function broken(){try{return localStorage.getItem(K+'_broken')}catch(e){return null}}
 function save(){try{localStorage.setItem(K,C.dump(S));dirty=false;warn('')}catch(e){dirty=true;warn('保存できていません。アプリを閉じる前に、設定の「書き出す」で控えを取ってください。')}}
 /* ほかの画面で変えた分を消さないよう、毎回、最新を読んでから変える */
 function change(f){if(!dirty)S=load();var r=f(S);save();return r}
@@ -20,60 +29,166 @@ function toast(t,back){clearTimeout(tt);undo=back||null;$('toast').innerHTML='<d
 function btn(a,t,c,x){return'<button type="button" class="b '+(c||'')+'" data-a="'+a+'" '+(x||'')+'>'+t+'</button>'}
 function sid(i){return'data-s="'+i+'"'}
 function pick(){var l=C.sorted(S,today()),x=C.site(S,V.site)||l[0];V.site=x?x.id:'';return x}
-function board(x,act){var p=C.progress(x,'out');return'<section class="board"><dl><dt>現場</dt><dd>'+esc(x.name)+'</dd><dt>日付</dt><dd>'+dstr(x.date)+'</dd><dt>工種</dt><dd>'+(x.trades.map(function(t){return C.TR[t]}).join('・')||'選んでいません')+'</dd><dt>場所</dt><dd>'+(esc(x.place)||'入れていません')+'</dd></dl>'+
+function board(x,act){var p=C.progress(x,'out');return'<section class="board"><dl><dt>現場</dt><dd>'+esc(x.name)+'</dd><dt>日付</dt><dd>'+dstr(x.date)+'</dd><dt>工種</dt><dd>'+(x.trades.filter(function(t){return t!=='trip'}).map(function(t){return C.TR[t]}).join('・')||(x.trades.length?'':'選んでいません'))+(x.trades.indexOf('trip')>=0?x.trades.length>1?'(出張)':'出張':'')+'</dd><dt>場所</dt><dd>'+(esc(x.place)||(x.geo?'GPSで入れた場所':'入れていません'))+'</dd></dl>'+(act&&!x.place&&!x.geo?'<div class="act">'+btn('geohere','📍 ここを現場にする(GPS)','wide',sid(x.id))+'</div>':'')+
  (p.total?p.done?'<div class="count ok">全部積みました</div>':'<div class="count">まだ積んでいない物<b>'+p.left+'</b>個</div>':'<div class="count">持ち物がありません</div>')+(act?'<div class="act row">'+btn('open','持ち物を確認する','',sid(x.id))+(x.items.some(function(i){return i.out&&i.kind==='tool'})?btn('openback','帰りの確認をする','',sid(x.id)):'')+'</div>':'')+'</section>'}
 function staleNote(x){var o=C.stale(x,today());return o?'<div class="note"><strong>この印は '+dstr(o)+' に付けたものです。</strong><p>別の日の分なら、はずしてから確認してください。</p>'+'<div class="row">'+btn('reset','印を全部はずす','',sid(x.id))+btn('keep','このままでよい','',sid(x.id))+'</div></div>':''}
+/* 道具をボタンで選ぶ */
+function picker(x){var ks=['common'].concat(x.trades.length?x.trades:Object.keys(C.TR)),seen={};
+ return'<h1>道具を選ぶ</h1><p>押すとリストに入ります。もう一度押すと外れます。</p>'+ks.map(function(k){return'<h2>'+(k==='trip'?'出張の持ち物':C.TR[k]?C.TR[k]+'屋さん':'毎回よく使う')+'</h2><div class="pick">'+C.PICK[k].map(function(p){var n=Array.isArray(p)?p[0]:p;if(seen[n])return'';seen[n]=1;var on=C.has(x.items,n);
+  return'<button type="button" class="b" data-a="pickit" '+sid(x.id)+' data-n="'+esc(n)+'" data-k="'+(Array.isArray(p)?'material':'tool')+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div>'}).join('')+'<div class="stick">'+btn('pickclose','できた(リストへ戻る)','main wide')+'</div>'}
+/* 天気 */
+var WK=K+'_town',wx={},wxTown={};
+try{wxTown=obj(JSON.parse(localStorage.getItem(WK)))}catch(e){}
+var GN='現場の場所(GPS)';
+function wxName(x){var n=wxTown[x.id];return typeof n==='string'&&own(Wx.TOWNS,n)||n===GN&&x.geo?n:x.geo?GN:Wx.town(x.place)}
+function wxForget(id){delete wxTown[id];try{localStorage.setItem(WK,JSON.stringify(wxTown))}catch(e){}}
+function wxKey(x){var n=wxName(x);return n===GN?GN+x.geo.la.toFixed(2)+','+x.geo.lo.toFixed(2):n}
+function wxDay(x){return x.date&&x.date>=today()?x.date:today()}
+function wxGet(x,force){var n=wxName(x);if(!n)return;var k=wxKey(x),ll=n===GN?[x.geo.la,x.geo.lo]:Wx.TOWNS[n];var c=wx[k];if(c&&c.busy&&Date.now()-c.at>=0&&Date.now()-c.at<15000)return;
+ if(c&&!force&&Date.now()-c.at<(c.err?600000:3600000))return;c=wx[k]={at:Date.now(),data:c&&c.data,busy:true};
+ fetch(Wx.url(ll[0],ll[1])).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){c.data=j;c.err=false},function(){c.err=true;c.data=null}).then(function(){c.busy=false;var nn=$('n-name');if(!(nn&&nn.value)&&(V.tab==='home'||V.tab==='items')&&(!typing()||document.activeElement.id==='wxtown'))draw()})}
+function wxInfo(x){var c=wx[wxKey(x)];if(!c||!c.data)return null;var r=Wx.summary(c.data,wxDay(x));return r&&{r:r,a:Wx.advice(r,x.trades)}}
+function wxNote(x,fold){if(x.date&&x.date<today())return'';var i=wxInfo(x);if(!i||!i.a.length)return'';var d=wxDay(x)===today()?'今日':'この日';var b=i.a.map(function(t){return'<p>'+t+'</p>'}).join('');return fold?'<details class="note cold" data-o="cold"><summary><strong>⚠ '+d+'は天気に注意</strong></summary>'+b+'</details>':'<div class="note cold" role="alert"><strong>⚠ '+d+'の現場は注意が必要です</strong>'+b+'</div>'}
+function wxBox(x){var n=wxName(x),c=wx[wxKey(x)],i=wxInfo(x),h='<section class="wx"><h2>現場の天気('+dstr(wxDay(x))+')</h2>';
+ var sel='<label class="f">天気を見る町<select id="wxtown" '+sid(x.id)+'><option value="">町を選んでください</option>'+(x.geo?[GN]:[]).concat(Object.keys(Wx.TOWNS)).map(function(t){return'<option'+(t===n?' selected':'')+'>'+t+'</option>'}).join('')+'</select></label>'+(!n&&x.place?btn('geohere','📍 ここを現場にする(GPS)','wide',sid(x.id)):'');
+ if(!n)h+=sel;if(i){var r=i.r;h+='<p class="temp"><b>'+Math.round(r.min)+'〜'+Math.round(r.max)+'度</b> '+(Wx.NAMES[r.code]||'')+(r.worst>=51&&Wx.NAMES[r.worst]!==Wx.NAMES[r.code]?'('+Wx.NAMES[r.worst]+'の時間あり)':'')+'</p><p>雨・雪 '+r.rain+'% / 湿度 最高'+r.hum+'%</p><p class="sub">朝7時〜夕方5時(Open-Meteo)</p>'}
+ else if(c&&c.busy)h+='<p>天気を調べています。</p>';else if(c&&c.err)h+='<p>天気を取れませんでした。電波のある所で「天気を更新」を押してください。</p>';else if(c&&c.data)h+='<p>この日の予報は、まだありません。</p>';
+ return h+(n?'<details class="more" data-o="wx"'+(c&&c.err?' open':'')+'><summary>'+n+'の天気。町を変える・更新</summary>'+sel+btn('wxget','天気を更新','wide',sid(x.id))+'</details>':'')+'</section>'}
+/* 資格の勉強。できた=1、まちがえた=0 を問題ごとに残す */
+var QK=K+'_miss',RK=K+'_study',ZK=K+'_quiz',YK=K+'_past',LK=K+'_lap',MZ=K+'_memquiz',ML=K+'_memlap',SK=K+'_size',STEP=10;
+function getJ(k){try{var v=JSON.parse(getS(k));return v&&typeof v==='object'?v:null}catch(e){return null}}
+function putJ(k,v){putS(k,v?JSON.stringify(v):null)}
+function rec(){var r=getJ(RK);if(r&&!Array.isArray(r))return r;r={};var m=getJ(QK);if(Array.isArray(m))m.forEach(function(t){r[t]=0});return r}
+function allQ(){return Object.keys(Study.Q).reduce(function(a,k){return a.concat(Study.Q[k])},[])}
+function missQ(){var r=rec();return allQ().filter(function(q){return r[q[0]]===0})}
+function qFind(t){return allQ().find(function(q){return q[0]===t})}
+function qName(k){return k==='miss'?'まちがえた問題':k}
+/* 暗記(m)は、答えを先に見せる。進み具合はテストと別に残す */
+function isM(){return (V.st||'mem')==='mem'}
+function qSave(){var z=V.quiz;if(z&&!z.side)putJ(z.m?MZ:ZK,z&&z.n<z.l.length?{k:z.k,t:z.l.map(function(q){return q[0]}),n:z.n,ok:z.ok,ng:z.ng,done:z.done}:null)}
+function qBack(m){var z=getJ(m?MZ:ZK);if(!z||!Array.isArray(z.t))return null;var l=z.t.map(qFind);if(!l.length||l.some(function(q){return !q})||typeof z.n!=='number'||z.n%1||z.n<0||z.n>=l.length)return null;return{m:!!m,k:z.k,l:l,n:z.n,ok:Math.max(0,Math.min(z.n+1,Math.floor(+z.ok)||0)),ng:Array.isArray(z.ng)?z.ng.filter(qFind):[],done:typeof z.done==='boolean'?z.done:null}}
+/* side=ほかの問題が途中のとき。その「続き」を消さないよう、残さない */
+/* 同じ問題は、その仕事を全部やり終わるまで出さない */
+function qLeft(k,m){var p=getJ(m?ML:LK)||{};return Study.Q[k].filter(function(q){return !p[q[0]]}).length}
+function qStart(k,only){var m=isM(),lk=m?ML:LK,b=!only&&qBack(m),p={},l=only||(k==='miss'?missQ():Study.Q[k]);if(b&&b.k===k){V.quiz=b;return draw(true)}if(!l||!l.length)return toast('まちがえた問題は、まだありません。');
+ if(!only&&k!=='miss'){p=getJ(lk)||{};if(!qLeft(k,m)){l.forEach(function(q){delete p[q[0]]});putJ(lk,p)}}
+ V.quiz={m:m,k:k,l:Study.pick(l,p,m&&k==='miss'?l.length:STEP),n:0,ok:0,ng:[],done:null,side:!!only&&!!qBack(m)};qSave();draw(true)}
+function bar(n,t){return'<span class="prog" aria-hidden="true"><i style="width:'+Math.round(n/t*100)+'%"></i></span>'}
+function memView(z,t){var h,q,end;if(z.n>=t){end=z.k==='miss'||!qLeft(z.k,true);return'<h1>'+qName(z.k)+'</h1><section class="board"><div class="count ok">'+t+'問 見ました</div></section>'+(end&&z.k!=='miss'?'<p><strong>全部の問題を見ました。</strong></p>':'')+btn('quiz',end?'もう一度はじめから':'次の問題へ','main wide','data-v="'+z.k+'"')+'<div class="quit">'+btn('qtest','今の'+t+'問をテストする','wide')+'</div><div class="quit">'+btn('qend','戻る','wide')+'</div>'}
+ q=z.l[z.n];return'<div class="top"><h1>'+qName(z.k)+'</h1><strong class="qn">'+(z.n+1)+' / '+t+'</strong></div>'+bar(z.n+1,t)+'<div class="card q"><p>'+q[0]+'</p></div><div class="card res '+(q[1]?'good':'bad')+'"><strong>答え '+(q[1]?'○ 正しい':'× まちがい')+'</strong><p>'+q[2]+'</p></div>'+btn('qnext',z.n+1<t?'次へ':'終わり','main wide')+'<div class="row quit">'+(z.n?btn('qprev','前へ'):'')+btn('qend','やめる')+'</div>'}
+function quizView(){var z=V.quiz,t=z.l.length,h;if(z.m)return memView(z,t);
+ if(z.n>=t){var ng=z.ng.length,end=z.k==='miss'?!missQ().length:!qLeft(z.k);h='<h1>'+qName(z.k)+'</h1><section class="board"><div class="count ok">'+t+'問中 '+z.ok+'問 正解</div></section>'+(end?'<p><strong>'+(z.k==='miss'?'まちがえた問題は、なくなりました。':'全部の問題が終わりました。')+'</strong></p>':'');
+  return h+(end&&z.k==='miss'?'':btn('quiz',end?'もう一度はじめから':'次の問題へ','main wide','data-v="'+z.k+'"'))+(ng?'<div class="quit">'+btn('qsee','まちがえた'+ng+'問の答えを見る','wide')+'</div><div class="quit">'+btn('qagain','まちがえた'+ng+'問をもう一度','wide')+'</div>':'')+'<div class="quit">'+btn('qend','戻る','wide')+'</div>'}
+ var q=z.l[z.n];h='<div class="top"><h1>'+qName(z.k)+'</h1><strong class="qn">'+(z.n+1)+' / '+t+'</strong></div>'+bar(z.n+(z.done===null?0:1),t)+'<div class="card q"><p>'+q[0]+'</p></div>';
+ if(z.done===null)h+='<div class="ox">'+btn('ans','○','','data-v="1" aria-label="まる(正しい)"')+btn('ans','×','','data-v="0" aria-label="ばつ(まちがい)"')+'</div>';
+ else h+='<div class="card res '+(z.done?'good':'bad')+'" role="alert"><strong>'+(z.done?'正解':'ざんねん')+'。答えは '+(q[1]?'○':'×')+'</strong><p>'+q[2]+'</p></div>'+btn('qnext',z.n+1<t?'次へ':'結果を見る','main wide');
+ return h+'<div class="quit">'+btn('qend','やめる','wide')+'</div>'}
+function stSeg(){return'<div class="seg">'+[['mem','暗記'],['q','テスト'],['past','過去問'],['plan','予定']].map(function(x){return'<button type="button" data-a="sttab" data-v="'+x[0]+'" aria-pressed="'+((V.st||'mem')===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'}
+function stQ(){var mm=isM(),b=qBack(mm),m=missQ().length;return Object.keys(Study.Q).map(function(k){var t=Study.Q[k].length,d=t-qLeft(k,mm),on=b&&b.k===k;return'<button type="button" class="small kind" data-a="quiz" data-v="'+k+'"><span><strong>'+k+'</strong>'+bar(d,t)+'</span><span class="n">'+(on?'続きから':d===t?'全部終わり':d+'/'+t)+'</span></button>'}).join('')+(m?btn('quiz','まちがえた問題('+m+')','wide','data-v="miss"'):'')+'<p class="sub">'+(mm?'答えがいっしょに出ます。':'○か×で答えます。')+'アプリで作った練習問題です。</p>'}
+/* 公式の過去問(学科)。仕事と級を選ぶと、まだの年度を1つずつ出す */
+function pastNow(){var y=obj(getJ(YK)),d=obj(y.done),yw=obj(y.w),yg=obj(y.g),p=typeof y.p==='string'&&own(Study.PQ,y.p)?y.p:'左官',ws=Study.works(p),w=ws.find(function(x){return x.name===yw[p]})||ws[0],g=own(w.g,String(yg[p]))?+yg[p]:w.g[2]?2:+Object.keys(w.g)[0],l=w.g[g].map(function(e){return{e:e,url:Study.pastUrl(e[4],e),id:[p,w.name,g,e[0]].join('/')}});return{yw:yw,yg:yg,d:d,p:p,ws:ws,w:w,g:g,l:l,next:l.find(function(x){return !d[x.id]})}}
+function pastSet(f){var c=pastNow(),y={p:c.p,w:c.yw,g:c.yg,done:c.d};f(y,c);putJ(YK,y);shown=Date.now();draw()}
+function stPast(){var c=pastNow(),x=c.next,n=c.l.filter(function(i){return c.d[i.id]}).length;return'<div class="seg">'+Object.keys(Study.PQ).map(function(k){return'<button type="button" data-a="pttab" data-v="'+k+'" aria-pressed="'+(k===c.p)+'">'+k+'</button>'}).join('')+'</div>'+
+ (c.ws.length>1?'<label class="f">仕事<select id="pwork">'+c.ws.map(function(w){return'<option'+(w===c.w?' selected':'')+'>'+w.name+'</option>'}).join('')+'</select></label>':'')+
+ '<div class="seg">'+Object.keys(c.w.g).map(function(g){return'<button type="button" data-a="pgrade" data-v="'+g+'" aria-pressed="'+(+g===c.g)+'">'+g+'級</button>'}).join('')+'</div>'+
+ (x?'':'<section class="board"><div class="count ok">3年分 全部終わりました</div></section>')+
+ (x?'<a class="b main wide" target="_blank" rel="noopener" href="'+esc(x.url)+'">'+x.e[0]+' '+x.e[1]+'を開く</a><p>開いたら「【'+c.g+'級】学科試験問題」を押します。答えは「正解表」です。</p>'+btn('ydone','終わった(次の年度へ)','wide','data-v="'+x.id+'"'):btn('yagain','もう一度はじめから','main wide'))+'<p class="sub">'+n+' / '+c.l.length+'年分 終わり</p>'}
+function stPlan(){return Study.PLAN.map(function(p){return'<div class="card"><strong>'+p[0]+'</strong>'+(p[4]&&today()>p[4]?'<p><strong>⚠ この日程は終わりました。新しい日程は、下のボタンから見てください。</strong></p>':'<p>'+p[1]+'</p>')+'<a class="b wide" target="_blank" rel="noopener" href="'+p[2]+'">'+p[3]+'</a></div>'}).join('')+'<p class="sub">'+Study.CHECKED+'に調べました。申し込む前に公式ページで確かめてください。</p>'}
+function sizeNow(){try{return localStorage.getItem(SK)||'m'}catch(e){return'm'}}
+/* ガソリンの声かけ(アプリを開いている間だけ) */
+var GK=K+'_gas',gas={id:null,list:[],at:null,try:0,seen:{},msg:''};
+function gasOn(){return getS(GK)==='1'}
+function gasMsg(t){if(gas.msg===t)return;gas.msg=t;var e=$('gas-msg');if(e)e.textContent=t}
+function gasStart(){if(gas.id!==null)return;if(!navigator.geolocation||!navigator.geolocation.watchPosition)return gasMsg('このスマホでは場所が分かりません。');gasMsg('場所を確かめています。');
+ gas.id=navigator.geolocation.watchPosition(gasPos,function(){gasMsg('場所が分かりません。スマホの位置情報を許可してください。')},{enableHighAccuracy:true,maximumAge:15000})}
+function gasStop(){if(gas.id!==null)navigator.geolocation.clearWatch(gas.id);gas.id=null;gas.msg='';$('gas').hidden=true}
+function gasPos(p){var la=p.coords.latitude,lo=p.coords.longitude,now=Date.now();gas.now=[la,lo];if(p.coords.accuracy>500)return gasMsg('場所がはっきりしないので、待っています。');
+ if((!gas.at||Gas.dist(la,lo,gas.at.la,gas.at.lo)>3000)&&now-gas.try>60000){gas.try=now;fetch(Gas.url(la,lo)).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){gas.list=Gas.parse(j);gas.at={la:la,lo:lo};if(gas.id===null)return;gasMsg('見張っています。');gasCheck(gas.now[0],gas.now[1])},function(){if(gas.id!==null)gasMsg('スタンドの場所を取れませんでした。あとでもう一度調べます。')})}
+ gasCheck(la,lo)}
+function gasCheck(la,lo){if(gas.id===null)return;var s=Gas.near(gas.list,la,lo,gas.seen,Date.now());if(!s)return;gas.seen[s.id]=Date.now();
+ $('gas').innerHTML='<div role="alertdialog" aria-label="ガソリンの確認"><p class="big">⛽ ガソリンは大丈夫ですか？</p><p>'+esc(s.name)+'の近くです</p>'+btn('gasok','大丈夫(閉じる)','wide')+'</div>';$('gas').hidden=false;try{if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}}
+function gasBox(){var on=gasOn();return'<section class="wx"><h2>⛽ ガソリンの声かけ</h2><p>ENEOS・出光の近くで知らせます。アプリを開いている間だけです。</p>'+btn('gas',on?'声かけ中(押すと止める)':'声かけを始める','wide '+(on?'main':''),'aria-pressed="'+on+'"')+'<p id="gas-msg" class="sub">'+esc(gas.msg)+'</p>'+(on?'':'<p class="sub">店を調べるため、おおよその場所を外のサービス(OpenStreetMap)に送ります。</p>')+'</section>'}
+/* 要望と改善策。送り先は、送る人がLINEやメールで選ぶ */
+var FK=K+'_fb',fb={kind:'要望',text:''};
+function fbList(){try{var v=JSON.parse(localStorage.getItem(FK));return Array.isArray(v)?v.filter(function(x){return x&&typeof x.t==='string'&&typeof x.k==='string'}):[]}catch(e){return[]}}
+function fbLink(){return'<h2>ご意見</h2>'+btn('go','要望・改善策を書く','wide','data-v="fb"')}
+function fbSend(){var t=fb.text.trim();if(!t)return toast('文字を入れてください。');var msg='【あつしの脳 '+fb.kind+'】'+today()+'\n'+t;
+ function keep(say){var l=fbList();l.unshift({d:today(),k:fb.kind,t:t});try{localStorage.setItem(FK,JSON.stringify(l.slice(0,20)))}catch(e){}fb.text='';draw();toast(say)}
+ function copy(){if(!navigator.clipboard)return toast('このスマホでは送れません。文字を長押しでコピーしてください。');navigator.clipboard.writeText(msg).then(function(){keep('コピーしました。LINEに貼って送ってください。')},function(){toast('コピーできませんでした。文字を長押しでコピーしてください。')})}
+ if(fb.busy)return;if(navigator.share){fb.busy=true;navigator.share({text:msg}).then(function(){fb.busy=false;keep('送る画面に渡しました。')},function(e){fb.busy=false;if(!e||e.name!=='AbortError')copy()})}else copy()}
 /* 画面 */
 var P={
+fb:function(){var l=fbList();return'<div class="top"><h1>要望と改善策</h1>'+btn('go','戻る','','data-v="home"')+'</div><div class="seg">'+['要望','使い方の改善策'].map(function(k){return'<button type="button" data-a="fbkind" data-v="'+k+'" aria-pressed="'+(fb.kind===k)+'">'+k+'</button>'}).join('')+'</div><label class="f">'+fb.kind+'を書いてください<textarea id="fb-text" rows="6" maxlength="1000">'+esc(fb.text)+'</textarea></label>'+btn('fbsend','送る','main wide')+'<p class="sub">押すと、LINEやメールを選ぶ画面が出ます。管理している人を選んで送ってください。自動では届きません。名前や電話番号は書かないでください。</p>'+(l.length?'<h2>前に書いたもの</h2>'+l.map(function(x){return'<div class="card"><strong>'+esc(x.k)+'</strong> <span class="sub">'+esc(x.d)+'</span><p>'+esc(x.t)+'</p></div>'}).join(''):'')},
+study:function(){if(V.quiz)return quizView();return'<h1>資格の勉強</h1>'+stSeg()+(V.st==='past'?stPast():V.st==='plan'?stPlan():stQ())},
 home:function(){var l=C.sorted(S,today()),h='<div class="top"><h1>あつしの脳</h1>'+btn('go','設定','','data-v="set"')+'</div>';
- if(!l.length)return h+'<section class="board"><div class="count ok">最初の現場を入れましょう</div><div class="act"><p>工事の種類を選ぶと、持ち物のリストが自動で入ります。</p>'+btn('new','現場を入れる','wide')+'</div></section>';
- h+=board(l[0],true)+staleNote(l[0])+btn('new','現場を入れる','main wide');
+ if(!l.length)return h+'<section class="board"><div class="count ok">最初の現場を入れましょう</div><div class="act"><p>工事の種類を選ぶと、持ち物のリストが自動で入ります。</p>'+btn('new','現場を入れる','wide')+'</div></section>'+gasBox()+fbLink();
+ h+=board(l[0],true)+staleNote(l[0])+wxNote(l[0])+wxBox(l[0])+btn('new','次の現場を入れる','wide');
  function card(x){var p=C.progress(x,'out'),past=x.date&&x.date<today();return'<button type="button" class="small '+(past?'past':'')+'" data-a="open" '+sid(x.id)+'><span><strong>'+esc(x.name)+'</strong><br><span class="sub">'+dstr(x.date)+'</span></span><span class="n">'+(!p.total?'物なし':p.done?'積込み済み':'残り'+p.left+'個')+'</span></button>'}
  var r=l.slice(1),old=r.filter(function(x){return x.date&&x.date<today()});r=r.filter(function(x){return old.indexOf(x)<0});
- if(r.length)h+='<h2>ほかの現場</h2>'+r.map(card).join('');if(old.length)h+='<details class="old"><summary class="b wide">終わった現場('+old.length+'件)</summary>'+old.map(card).join('')+'</details>';
- return h},
-form:function(){var x=V.form;return'<h1>'+(x.id?'現場を直す':'現場を入れる')+'</h1><form data-f="site"><label class="f">現場の名前<input id="f-name" value="'+esc(x.name)+'" maxlength="60" autocomplete="off" placeholder="例: 山田マンション"></label><label class="f">日付<input id="f-date" type="date" value="'+x.date+'"></label><label class="f">場所<input id="f-place" value="'+esc(x.place)+'" maxlength="80" autocomplete="off" placeholder="例: 札幌市中央区"></label><p class="sub">場所を入れると、近くのホテルとご飯を探せます。</p><fieldset><legend>工事の種類(いくつでも)</legend>'+Object.keys(C.TR).map(function(k){return'<label class="chk"><input type="checkbox" id="f-'+k+'"'+(x.trades.indexOf(k)>=0?' checked':'')+'>'+C.TR[k]+'</label>'}).join('')+'</fieldset><div class="row"><button class="b main">'+(x.id?'保存する':'リストを作る')+'</button>'+btn('cancel','やめる')+'</div></form>'+(x.id?'<h2>この現場を消す</h2>'+btn('delsite','現場を消す','red wide',sid(x.id)):'')},
+ if(r.length)h+='<h2>ほかの現場</h2>'+r.map(card).join('');if(old.length)h+='<details class="old" data-o="old"><summary class="b wide">終わった現場('+old.length+'件)</summary>'+old.map(card).join('')+'</details>';
+ return h+gasBox()+fbLink()},
+form:function(){var x=V.form;return'<h1>'+(x.id?'現場を直す':'現場を入れる')+'</h1><form data-f="site"><label class="f">現場の名前<input id="f-name" value="'+esc(x.name)+'" maxlength="60" autocomplete="off" placeholder="例: 山田マンション"></label><label class="f">日付<input id="f-date" type="date" value="'+x.date+'"></label><fieldset class="two"><legend>工事の種類・出張(いくつでも)</legend>'+Object.keys(C.TR).map(function(k){return'<label class="chk"><input type="checkbox" id="f-'+k+'"'+(x.trades.indexOf(k)>=0?' checked':'')+'>'+C.TR[k]+'</label>'}).join('')+'</fieldset><h2>場所</h2><div id="geobox">'+geoBox()+'</div><details'+(x.place?' open':'')+'><summary class="b wide">町の名前で入れる</summary><label class="f">町の名前<input id="f-place" value="'+esc(x.place)+'" maxlength="80" autocomplete="off" placeholder="例: 札幌市中央区"></label></details><p class="sub">ホテル・ご飯・天気に使います。天気のサービスには、おおよその場所を送ります。</p><div class="row"><button class="b main">'+(x.id?'保存する':'リストを作る')+'</button>'+btn('cancel','やめる')+'</div></form>'+(x.id?'<h2>この現場を消す</h2>'+btn('delsite','現場を消す','red wide',sid(x.id)):'')},
 items:function(){var x=pick();if(!x)return'<h1>持ち物</h1><p>先に現場を入れてください。</p>'+btn('new','現場を入れる','main wide');
+ if(V.pick)return picker(x);
  var w=V.leg,p=C.progress(x,w),l=w==='out'?x.items:x.items.filter(function(i){return i.kind==='tool'&&i.out}),rest=w==='back'?x.items.filter(function(i){return i.kind==='tool'&&!i.out}):[];
  var h='<div class="top"><div><h1>'+esc(x.name)+'</h1><span class="sub">'+dstr(x.date)+'</span></div>'+btn('editsite','直す','',sid(x.id))+'</div>'+staleNote(x)+
  '<div class="seg"><button data-a="leg" data-v="out" aria-pressed="'+(w==='out')+'">行き(積む)</button><button data-a="leg" data-v="back" aria-pressed="'+(w==='back')+'">帰り(持ち帰る)</button></div>';
+ h+=wxNote(x,true);if(w==='out')h+=btn('pickopen','道具をボタンで選ぶ','main wide');
  h+='<div class="bar"><strong>'+(!p.total?(w==='out'?'持ち物がありません':'積んだ道具がありません'):p.done?(w==='out'?'全部積みました':'置き忘れなし'):'残り '+p.left+' / '+p.total+'個')+'</strong>'+(p.left&&!V.edit?btn('next','次の残りへ'):'')+'</div>';
- if(w==='back')h+='<p class="sub">帰りは、行きで印を付けた道具だけを確認します。</p>';
+ if(V.ok===x.id&&w==='out'&&p.done&&!V.edit&&!C.stale(x,today()))h+='<div class="go" role="alertdialog" aria-label="全部積みました"><p class="big">OK！</p><p class="mid">現場に出発</p><p>全部積みました</p>'+wxNote(x)+btn('okclose','持ち物を見直す','wide')+'</div>';
+ if(w==='back')h+='<p class="sub">帰りは、行きで印を付けた道具だけを確認します。余った材料の持ち帰りも忘れずに。</p>';
  h+='<ul>'+l.map(function(i){var m=C.has(S.missed,i.name),on=i[w],d='data-i="'+i.id+'" '+sid(x.id);
   if(V.edit&&w==='out')return'<li class="it"><span class="edn">'+esc(i.name)+'</span><span class="ed"><button data-a="up" '+d+' aria-label="'+esc(i.name)+'を上へ">上へ</button><button data-a="down" '+d+' aria-label="'+esc(i.name)+'を下へ">下へ</button><button class="x" data-a="del" '+d+' aria-label="'+esc(i.name)+'を消す">消す</button></span></li>';
   return'<li class="it '+(m?'miss':'')+'"><button class="ck" id="c-'+i.id+'" role="checkbox" aria-checked="'+on+'" data-a="tog" '+d+'><i aria-hidden="true">✓</i><span><span class="nm">'+esc(i.name)+'</span>'+(i.missed?'<span class="tag m">忘れた物に記録しました</span>':m?'<span class="tag m">前に忘れた物</span>':'<span class="tag">'+(i.kind==='tool'?'道具':'材料')+'</span>')+'</span></button>'+(w==='out'?'<button class="mb" data-a="miss" '+d+' aria-pressed="'+i.missed+'" aria-label="'+esc(i.name)+'を忘れた">忘れた</button>':'')+'</li>'}).join('')+'</ul>';
  if(rest.length)h+='<div class="note"><strong>行きで印がない道具</strong><p>'+rest.map(function(i){return esc(i.name)}).join('、')+'</p><p>持って来ていたら、「行き」で印を付けてください。</p></div>';
  if(w==='out'){h+='<form class="add" data-f="item" data-s="'+x.id+'"><h2>持ち物を足す</h2><input type="text" id="n-name" maxlength="60" autocomplete="off" aria-label="足す物の名前" placeholder="例: 投光器"><label class="chk"><input type="checkbox" id="n-mat">使い切る材料(帰りは確認しない)</label><label class="chk"><input type="checkbox" id="n-base">次の現場からも入れる</label><button class="b main wide">足す</button></form>'+
  '<div class="row gap">'+btn('edit',V.edit?'並べ替えを終わる':'並べ替え・消す')+btn('reset','印を全部はずす','',sid(x.id))+btn('again','明日も同じ現場','',sid(x.id))+'</div>';
- h+='<h2>前の日の夜8時に思い出す</h2>'+(x.date?'<div class="row"><a class="b" target="_blank" rel="noopener" href="'+esc(C.gcal(x))+'">Googleカレンダーに入れる</a>'+btn('ics','iPhoneのカレンダー用','',sid(x.id))+'</div>':'<p class="sub">現場に日付を入れると、カレンダーに予定を入れられます。</p>')}
+ h+='<details class="more" data-o="eve"><summary>前の日の夜8時に思い出す</summary>'+(x.date&&Date.now()>new Date(C.shift(x.date,-1)+'T20:00:00').getTime()?'<p class="sub">前の日の夜8時は、もう過ぎています。</p>':x.date?'<div class="row"><a class="b" target="_blank" rel="noopener" href="'+esc(C.gcal(x))+'">Googleカレンダーに入れる</a>'+btn('ics','iPhoneのカレンダー用','',sid(x.id))+'</div>':'<p class="sub">現場に日付を入れると、カレンダーに予定を入れられます。</p>')+'</details>'}
  return h},
-hotel:function(){return'<h1>ホテルを探す</h1>'+where()+links([['ビジネスホテル','ビジネスホテル'],['素泊まり','素泊まり 宿'],['旅館','旅館'],['民宿','民宿'],['カプセルホテル','カプセルホテル'],['ホテル全部','ホテル']])+'<p class="sub">空室と料金は、開いた地図で日付を入れて確かめてください。予約と支払いは、開いた先で行います。</p><h2>予約サイトを開く</h2><div class="links"><a class="b" target="_blank" rel="noopener" href="https://travel.rakuten.co.jp/">楽天トラベル</a><a class="b" target="_blank" rel="noopener" href="https://www.jalan.net/">じゃらん</a></div><h2>泊まった記録</h2>'+
+hotel:function(){return'<h1>ホテルを探す</h1>'+where()+links([['ビジネスホテル','ビジネスホテル'],['素泊まり','素泊まり 宿'],['旅館','旅館'],['民宿','民宿'],['カプセルホテル','カプセルホテル'],['ホテル全部','ホテル']])+'<p class="sub">空室と料金は、開いた先で確かめてください。</p><h2>予約サイトを開く</h2><div class="links"><a class="b" target="_blank" rel="noopener" href="https://travel.rakuten.co.jp/">楽天トラベル</a><a class="b" target="_blank" rel="noopener" href="https://www.jalan.net/">じゃらん</a></div><h2>泊まった記録</h2>'+
  (S.stays.length?S.stays.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).map(function(t){return'<div class="stay"><span><strong>'+esc(t.name)+'</strong><br><span class="sub">'+dstr(t.date)+' / '+(t.price?yen(t.price):'金額なし')+'</span></span>'+btn('delstay','消す','red',sid(t.id))+'</div>'}).join('')+'<p><strong>合計 '+yen(S.stays.reduce(function(a,t){return a+t.price},0))+'</strong></p>':'<p class="sub">泊まったホテルと金額を残しておくと、精算のときに見返せます。</p>')+
- '<form data-f="stay"><label class="f">ホテルの名前<input id="t-name" maxlength="60" autocomplete="off"></label><label class="f">泊まった日<input id="t-date" type="date" value="'+today()+'"></label><label class="f">金額(円)<input id="t-price" inputmode="numeric" maxlength="12" autocomplete="off"></label><button class="b main wide">記録する</button></form>'},
+ '<details class="more" data-t="stay"'+(V.stay?' open':'')+'><summary>泊まった記録を付ける</summary><form data-f="stay"><label class="f">ホテルの名前<input id="t-name" maxlength="60" autocomplete="off"></label><label class="f">泊まった日<input id="t-date" type="date" value="'+today()+'"></label><label class="f">金額(円)<input id="t-price" inputmode="numeric" maxlength="12" autocomplete="off"></label><button class="b main wide">記録する</button></form></details>'},
 food:function(){return'<h1>ご飯を探す</h1>'+where()+links([['ラーメン','ラーメン'],['定食','定食'],['そば・うどん','そば うどん'],['カレー','カレー'],['海鮮・寿司','海鮮 寿司'],['焼肉','焼肉'],['弁当','弁当'],['コンビニ','コンビニ'],['居酒屋','居酒屋'],['カフェ','カフェ']])+'<p class="sub">営業時間は、開いた地図で確かめてください。</p>'},
-set:function(){return'<div class="top"><h1>設定</h1>'+btn('go','戻る','','data-v="home"')+'</div><h2>記録の控え</h2><p>記録は、このスマホの中だけにあります。機種を変える前や、月に1回は控えを取ってください。</p><div class="row">'+btn('export','書き出す','main')+'<label class="b">読み込む<input id="file" type="file" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div><h2>忘れた物の記録</h2>'+
+set:function(){return'<div class="top"><h1>設定</h1>'+btn('go','戻る','','data-v="home"')+'</div>'+'<h2>文字の大きさ</h2><div class="row">'+[['m','ふつう'],['l','大きい'],['xl','特大']].map(function(z){return btn('size',z[1],sizeNow()===z[0]?'main':'','data-v="'+z[0]+'" aria-pressed="'+(sizeNow()===z[0])+'"')}).join('')+'</div>'+'<h2>記録の控え</h2><p>記録は、このスマホの中だけにあります。機種を変える前や、月に1回は控えを取ってください。</p><details class="more" data-o="bk"><summary>控えに入る物と、場所の使い方</summary><p class="sub">控えに入るのは、現場・持ち物・忘れた物・泊まった記録です。天気で選んだ町、勉強の記録、書いた要望、文字の大きさは入りません。</p><p class="sub">天気とガソリンを調べるときだけ、おおよその場所を外のサービスに送ります。ホテルとご飯は、押すとGoogleマップに場所を渡します。</p></details><div class="row">'+btn('export','書き出す','main')+'<label class="b">読み込む<input id="file" type="file" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>'+(broken()?'<p>前に読めなくなった記録が残っています。</p>'+btn('exbroken','読めなかった記録を書き出す','wide'):'')+'<h2>忘れた物の記録</h2>'+
  (S.missed.length?'<ul>'+S.missed.slice().sort(function(a,b){return b.n-a.n}).map(function(m){return'<li class="it"><span class="edn">'+esc(m.name)+' '+m.n+'回</span><span class="ed"><button class="x" data-a="unmiss" data-n="'+esc(m.name)+'" aria-label="'+esc(m.name)+'の記録を消す">消す</button></span></li>'}).join('')+'</ul>':'<p class="sub">まだありません。</p>')+
  '<h2>基本リスト</h2><p class="sub">次に入れる現場から使われます。</p>'+C.KEYS.map(function(k){return'<details data-k="'+k+'"'+(V.open===k?' open':'')+'><summary class="b wide">'+(C.TR[k]||'共通')+'('+S.base[k].length+'個)</summary><ul>'+S.base[k].map(function(b){return'<li class="it"><span class="edn">'+esc(b.name)+'<span class="tag">'+(b.kind==='tool'?'道具':'材料')+'</span></span><span class="ed"><button class="x" data-a="delbase" data-k="'+k+'" data-n="'+esc(b.name)+'" aria-label="'+esc(b.name)+'を消す">消す</button></span></li>'}).join('')+'</ul><form class="add" data-f="base" data-k="'+k+'"><input type="text" id="b-'+k+'" maxlength="60" autocomplete="off" aria-label="足す物の名前" placeholder="足す物の名前"><label class="chk"><input type="checkbox" id="bm-'+k+'">使い切る材料</label><button class="b main wide">足す</button></form></details>'}).join('')}
 };
-function where(){var o=C.sorted(S,today()).filter(function(x){return x.place});if(V.near!=='here'&&V.near!=='town'&&!o.some(function(x){return x.id===V.near}))V.near='here';
- return'<label class="f">どこの近く?<select id="near"><option value="here">いまの場所</option>'+o.map(function(x){return'<option value="'+x.id+'"'+(V.near===x.id?' selected':'')+'>'+esc(x.name+'('+x.place+')')+'</option>'}).join('')+'<option value="town"'+(V.near==='town'?' selected':'')+'>町の名前を入れる</option></select></label>'+
+function where(){var o=C.sorted(S,today()).filter(function(x){return x.place||x.geo});if(V.near!=='here'&&V.near!=='town'&&!o.some(function(x){return x.id===V.near}))V.near='here';
+ return'<label class="f">どこの近く?<select id="near"><option value="here">いまの場所</option>'+o.map(function(x){return'<option value="'+x.id+'"'+(V.near===x.id?' selected':'')+'>'+esc(x.name+'('+(x.place||'GPS')+')')+'</option>'}).join('')+'<option value="town"'+(V.near==='town'?' selected':'')+'>町の名前を入れる</option></select></label>'+
  (V.near==='town'?'<label class="f">町や駅の名前<input id="town" value="'+esc(V.town)+'" maxlength="80" autocomplete="off" placeholder="例: 旭川駅"></label>':'')+
- (V.near==='here'?'<p class="sub" id="posmsg">'+esc(V.posMsg)+'</p>'+(freshPos()?'':btn('pos','いまの場所を調べる','wide')):'')+'<label class="chk"><input type="checkbox" id="park"'+(S.park?' checked':'')+'>駐車場ありで探す</label>'}
+ (V.near==='here'?'<p class="sub" id="posmsg">'+esc(V.pos&&!freshPos()&&!V.asking&&!V.noPos?'':V.posMsg)+'</p>'+(freshPos()?'':btn('pos','いまの場所を調べる','wide')):'')+'<label class="chk"><input type="checkbox" id="park"'+(S.park?' checked':'')+'>駐車場ありで探す</label>'}
 function freshPos(){return V.pos&&Date.now()-V.pos.t<7*60000?V.pos:null}
 function links(a){return'<div class="links">'+a.map(function(x){return'<a class="b" target="_blank" rel="noopener" data-q="'+x[1]+'" href="'+esc(link(x[1]))+'">'+x[0]+'</a>'}).join('')+'</div>'}
-function link(q){var o={park:S.park&&q!=='コンビニ'};if(V.near==='town')o.place=C.str(V.town,80);else if(V.near!=='here'){var x=C.site(S,V.near);o.place=x?x.place:''}else o.pos=freshPos();return C.mapUrl(q,o)}
+function link(q){var o={park:S.park&&q!=='コンビニ'};if(V.near==='town')o.place=C.str(V.town,80);else if(V.near!=='here'){var x=C.site(S,V.near);if(x&&x.geo)o.pos=x.geo;else o.place=x?x.place:''}else o.pos=freshPos();return C.mapUrl(q,o)}
 function relink(){document.querySelectorAll('a[data-q]').forEach(function(a){a.href=link(a.getAttribute('data-q'))})}
-function getPos(){if(!navigator.geolocation){V.posMsg='場所を調べられません。町の名前で探してください。';return draw()}V.posMsg='調べています…';draw();
- navigator.geolocation.getCurrentPosition(function(p){V.pos={la:p.coords.latitude,lo:p.coords.longitude,t:Date.now()};V.posMsg='いまの場所が分かりました。';after()},function(e){V.posMsg=e.code===1?'場所の利用が許可されていません。町の名前でも探せます。':'場所が分かりませんでした。町の名前でも探せます。';after()},{timeout:10000,maximumAge:60000});
- function after(){if((V.tab==='hotel'||V.tab==='food')&&V.near==='here'&&!typing())draw()}}
-function typing(){var e=document.activeElement;return!!(e&&/^(INPUT|SELECT)$/.test(e.tagName)&&e.type!=='checkbox'&&e.type!=='file')}
-var NAV=[['home','現場'],['items','持ち物'],['hotel','ホテル'],['food','ご飯']];
-function draw(top){if(seenDay&&seenDay!==today())V.site='';seenDay=today();var a=document.activeElement,f=a&&a.id&&a.id!=='main'?a.id:'';$('main').innerHTML=P[V.tab]();
- $('nav').innerHTML=NAV.map(function(n){var on=n[0]===V.tab||(n[0]==='home'&&(V.tab==='form'||V.tab==='set'));return'<button type="button" data-a="go" data-v="'+n[0]+'"'+(on?' aria-current="page"':'')+'>'+n[1]+'</button>'}).join('');
+/* GPSで場所を入れる */
+function askGeo(ok,ng){if(!navigator.geolocation)return ng('このスマホでは場所が分かりません。');
+ navigator.geolocation.getCurrentPosition(function(p){gpsUsed(true);ok({la:p.coords.latitude,lo:p.coords.longitude},p.coords.accuracy>1000)},function(e){ng(e&&e.code===1?'場所の利用が許可されていません。スマホの設定で位置情報を許可してください。':'場所が分かりませんでした。空の見える所で、もう一度押してください。')},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+function geoBox(){var x=V.form;return(x.geo?'<p role="status"><strong>✓ GPSで場所を入れました</strong>'+(x.rough?'<br>だいたいの場所です。':'')+'</p><div class="row">'+btn('geoform','📍 ここに入れ直す(GPS)')+btn('geooff','場所をはずす')+'</div>':btn('geoform','📍 ここを現場にする(GPS)','main wide'))+(x.geoMsg?'<p role="status">'+esc(x.geoMsg)+'</p>':'')}
+function geoShow(f){if(V.tab==='form'&&V.form===f&&$('geobox'))$('geobox').innerHTML=geoBox()}
+/* 場所を調べている間に場所を変えていたら、遅れて来た返事は使わない */
+function spotKey(x){return x?JSON.stringify([x.place,x.geo]):''}
+function geoSave(id,g,rough,was){if(!dirty)S=load();if(spotKey(C.site(S,id))!==was)return;if(V.tab==='form'&&V.form&&V.form.id===id&&!($('f-place')&&$('f-place').value)){V.form.geo=g;V.form.rough=rough;geoShow(V.form)}var r=change(function(s){return C.editSite(s,id,{geo:g})});if(!r)return;wxForget(id);if(V.tab!=='form'&&!typing())draw();toast(rough?'場所を入れました(だいたいの場所です)。':'場所を入れました。')}
+/* 最初の1回はボタンで。一度使えたら、次からは自動で調べる */
+function gpsUsed(on){try{if(on)localStorage.setItem(K+'_gps','1');return localStorage.getItem(K+'_gps')==='1'}catch(e){return false}}
+function autoPos(){if(gpsUsed()&&(V.tab==='hotel'||V.tab==='food')&&V.near==='here'&&!freshPos()&&!V.asking&&!V.noPos&&!typing())getPos()}
+function getPos(){if(!navigator.geolocation){V.posMsg='場所を調べられません。町の名前で探してください。';return draw()}V.posMsg='調べています…';V.asking=true;draw();
+ navigator.geolocation.getCurrentPosition(function(p){V.pos={la:p.coords.latitude,lo:p.coords.longitude,t:Date.now()};V.posMsg='いまの場所が分かりました。';V.noPos=false;gpsUsed(true);after()},function(e){V.noPos=e.code===1;V.posMsg=e.code===1?'場所の利用が許可されていません。町の名前でも探せます。':'場所が分かりませんでした。町の名前でも探せます。';after()},{timeout:10000,maximumAge:60000});
+ function after(){V.asking=false;if((V.tab==='hotel'||V.tab==='food')&&V.near==='here'&&!typing())draw()}}
+function typing(){var e=document.activeElement;return!!(e&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&e.type!=='checkbox'&&e.type!=='file')}
+var NAV=[['home','現場'],['items','持ち物'],['hotel','ホテル'],['food','ご飯'],['study','資格']];
+function place(){return V.tab==='form'?V.form:V.tab+' '+(V.tab==='items'||V.tab==='home'?V.site:'')}
+function hold(){var m=$('main');return{i:Array.from(m.querySelectorAll('form[data-f] input')).filter(function(e){return e.id&&(e.type==='checkbox'?e.checked!==e.defaultChecked:e.value!==e.defaultValue)}).map(function(e){return[e.id,e.value,e.checked]}),o:Array.from(m.querySelectorAll('details[data-o]')).filter(function(e){return e.open}).map(function(e){return e.dataset.o})}}
+function unhold(h){h.i.forEach(function(x){var e=$(x[0]);if(!e)return;if(e.type==='checkbox')e.checked=x[2];else e.value=x[1]});$('main').querySelectorAll('details[data-o]').forEach(function(e){if(h.o.indexOf(e.dataset.o)>=0)e.open=true})}
+function back(e){if(e.state&&e.state.deep)return;if(V.quiz)A.qend();else if(V.ok)A.okclose();else if(V.pick)A.pickclose();else if(V.tab==='form')go(V.form&&V.form.from!=='form'?V.form.from:'home');else if(V.tab!=='home')go('home')}
+function draw(top){if(seenDay&&seenDay!==today())V.site='';seenDay=today();var a=document.activeElement,f=a&&a.id&&a.id!=='main'?a.id:'';if(V.tab==='home'||V.tab==='items'){var wxs=C.site(S,V.tab==='items'?V.site:'')||C.sorted(S,today())[0];if(wxs&&(!wxs.date||wxs.date>=today()))wxGet(wxs)}
+ var old=hold();$('main').innerHTML=P[V.tab]();var key=place();if(old&&drawn===key)unhold(old);drawn=key;if(top)shown=Date.now();
+ if(V.tab!=='home'&&!(history.state&&history.state.deep))try{history.pushState({deep:1},'')}catch(e){}
+ $('nav').innerHTML=NAV.map(function(n){var on=n[0]===V.tab||(n[0]==='home'&&(V.tab==='form'||V.tab==='set'||V.tab==='fb'));return'<button type="button" data-a="go" data-v="'+n[0]+'"'+(on?' aria-current="page"':'')+'>'+n[1]+'</button>'}).join('');
  if(top){window.scrollTo(0,0);$('main').focus({preventScroll:true})}else if(f&&$(f))$(f).focus({preventScroll:true})}
-function go(t){if(V.tab==='form'&&V.form&&!V.form.id&&$('f-name'))V.draft=read();if(!undo)$('toast').innerHTML='';V.tab=t;V.edit=false;draw(true)}
-function read(){return{name:$('f-name').value,date:$('f-date').value,place:$('f-place').value,trades:Object.keys(C.TR).filter(function(k){return $('f-'+k).checked})}}
-function openForm(x){var f=V.draft||{name:'',date:C.shift(today(),1),place:'',trades:[]};V.form=x?{id:x.id,name:x.name,date:x.date,place:x.place,trades:x.trades.slice(),from:V.tab}:{id:'',name:f.name,date:f.date,place:f.place,trades:f.trades,from:V.tab};go('form')}
+function go(t){if(V.tab==='form'&&V.form&&!V.form.id&&$('f-name'))V.draft=read();if(!undo)$('toast').innerHTML='';V.tab=t;V.edit=false;V.quiz=null;V.pick=false;V.ok='';draw(true);autoPos()}
+function read(){return{geo:V.form.geo||null,name:$('f-name').value,date:$('f-date').value,place:$('f-place').value,trades:Object.keys(C.TR).filter(function(k){return $('f-'+k).checked})}}
+function openForm(x){var f=V.draft||{name:'',date:C.shift(today(),1),place:'',geo:null,trades:[]};V.form=x?{id:x.id,name:x.name,date:x.date,place:x.place,geo:x.geo,trades:x.trades.slice(),from:V.tab}:{id:'',name:f.name,date:f.date,place:f.place,geo:f.geo,trades:f.trades,from:V.tab};go('form')}
 function snap(t,f){var b;change(function(s){b=C.dump(s);f(s)});var mark=C.dump(S);toast(t,function(){if(!dirty)S=load();if(C.dump(S)!==mark){toast('そのあとに別の変更があったので、戻せませんでした。');return}S=C.parse(b);save()})}
 var A={
 go:function(d){go(d.v)},new:function(){openForm()},cancel:function(){var t=V.form&&V.form.from!=='form'?V.form.from:'home';V.form=V.draft=null;go(t)},
@@ -81,16 +196,32 @@ openback:function(d){V.site=d.s;V.leg='back';go('items')},keep:function(d){chang
 open:function(d){V.site=d.s;V.leg='out';go('items')},editsite:function(d){var x=C.site(S,d.s);if(x)openForm(x)},
 delsite:function(d){snap('現場を消しました。',function(s){s.sites=s.sites.filter(function(x){return x.id!==d.s})});go('home')},
 leg:function(d){V.leg=d.v;V.edit=false;draw()},edit:function(){V.edit=!V.edit;draw()},
-tog:function(d,e){var n=Date.now();if(n-lastTap<350&&A.last===d.i)return;lastTap=n;A.last=d.i;change(function(s){C.toggle(s,d.s,d.i,V.leg,today())});draw()},
-miss:function(d){var n=Date.now();if(n-lastTap<350&&A.last===d.i)return;lastTap=n;A.last=d.i;var i=change(function(s){return C.toggleMissed(s,d.s,d.i)});draw();if(i)toast(i.missed?'記録しました。次の現場で一番上に出します。':'忘れた物の記録を取り消しました。')},
+tog:function(d,e){var n=Date.now();if(quick(lastTap)&&A.last===d.i)return;lastTap=n;A.last=d.i;change(function(s){C.toggle(s,d.s,d.i,V.leg,today())});var x=C.site(S,d.s);V.ok=V.leg==='out'&&x&&C.progress(x,'out').done?d.s:'';draw()},okclose:function(){V.ok='';draw()},
+fbkind:function(d){fb.kind=d.v;draw()},fbsend:fbSend,
+gas:function(){var on=!gasOn();putS(GK,on?'1':'0');if(on)gasStart();else gasStop();draw()},gasok:function(){$('gas').hidden=true},
+quiz:function(d){qStart(d.v)},qend:function(){qSave();V.quiz=null;draw(true)},qagain:function(){var z=V.quiz;qStart(z.k,z.ng.map(qFind).filter(Boolean))},
+ans:function(d){var z=V.quiz;if(!z||z.done!==null)return;var q=z.l[z.n],r=rec();z.done=(d.v==='1')===q[1];if(z.done)z.ok++;else z.ng.push(q[0]);r[q[0]]=z.done?1:0;putJ(RK,r);var lp=getJ(LK)||{};lp[q[0]]=1;putJ(LK,lp);qSave();lastTap=Date.now();draw();var e=document.querySelector('[data-a=qnext]');if(e)e.scrollIntoView({block:'nearest'})},
+qsee:function(){var l=V.quiz.ng.map(qFind).filter(Boolean);V.st='mem';qStart('miss',l)},qtest:function(){var l=V.quiz.l,k=V.quiz.k;V.st='q';qStart(k,l)},qprev:function(){var z=V.quiz;if(z&&z.m&&z.n>0){z.n--;qSave();draw(true)}},
+qnext:function(){var z=V.quiz;if(z&&z.m){if(z.n<z.l.length){var lp=getJ(ML)||{};lp[z.l[z.n][0]]=1;putJ(ML,lp);z.n++;qSave();draw(true)}return}if(!z||z.done===null||quick(lastTap))return;z.n++;z.done=null;qSave();draw(true)},
+sttab:function(d){V.st=d.v;draw(true)},pttab:function(d){pastSet(function(y){y.p=d.v})},pgrade:function(d){pastSet(function(y,c){y.g[c.p]=+d.v})},
+ydone:function(d){pastSet(function(y){y.done[d.v]=1});toast('終わった印を付けました。',function(){pastSet(function(y){delete y.done[d.v]})})},yagain:function(){pastSet(function(y,c){c.l.forEach(function(x){delete y.done[x.id]})})},
+size:function(d){try{localStorage.setItem(SK,d.v)}catch(e){}document.body.dataset.size=d.v;draw()},
+pickopen:function(){V.pick=true;V.edit=false;draw(true)},pickclose:function(){V.pick=false;draw(true)},
+pickit:function(d){var n=Date.now();if(quick(lastTap)&&A.last===d.n)return;lastTap=n;A.last=d.n;var r=change(function(s){var x=C.site(s,d.s);if(!x)return'gone';var i=x.items.find(function(q){return C.same(q.name,d.n)});if(!i)return C.addItem(s,d.s,d.n,d.k,false);if(i.out||i.missed)return'keep';C.removeItem(s,d.s,i.id)});draw();if(r==='keep')toast('印が付いた物は外せません。リストで印をはずしてください。');if(r==='full')toast('1つの現場に入れられるのは500個までです。')},
+wxget:function(d){var x=C.site(S,d.s);if(!x)return;wxGet(x,true);draw()},
+miss:function(d){var n=Date.now();if(quick(lastTap)&&A.last===d.i)return;lastTap=n;A.last=d.i;var i=change(function(s){return C.toggleMissed(s,d.s,d.i)});draw();if(i)toast(i.missed?'記録しました。次の現場で一番上に出します。':'忘れた物の記録を取り消しました。')},
 up:function(d){change(function(s){C.move(s,d.s,d.i,-1)});draw()},down:function(d){change(function(s){C.move(s,d.s,d.i,1)});draw()},
-del:function(d){var i=C.item(S,d.s,d.i);if(!i)return draw();snap('「'+i.name+'」を消しました。',function(s){C.removeItem(s,d.s,d.i)});draw()},
+del:function(d){var i=C.item(S,d.s,d.i);if(!i)return draw();snap((i.out?'':'まだ積んでいない')+'「'+i.name+'」を消しました。',function(s){C.removeItem(s,d.s,d.i)});draw()},
 reset:function(d){snap('印を全部はずしました。',function(s){C.reset(s,d.s)});draw()},
 next:function(){var e=document.querySelector('.ck[aria-checked=false]');if(e){e.scrollIntoView({block:'center'});e.focus({preventScroll:true})}},
 undo:function(){var u=undo;undo=null;$('toast').innerHTML='';if(u){u();draw()}},
 pos:getPos,
+geoform:function(){var f=V.form,n=f.ask=(f.ask||0)+1;f.geoMsg='場所を調べています…';geoShow(f);askGeo(function(g,r){if(f.ask!==n)return;if(f.saved)return geoSave(f.saved,g,r,f.savedSpot);if(V.form!==f)return;f.geo=g;if($('f-place'))$('f-place').value='';f.rough=r;f.geoMsg='';geoShow(f)},function(m){if(f.ask!==n)return;if(f.saved)return toast(m);f.geoMsg=m;geoShow(f)})},
+geooff:function(){V.form.ask=(V.form.ask||0)+1;V.form.geo=null;V.form.geoMsg='';geoShow(V.form)},
+geohere:function(d){var was=spotKey(C.site(S,d.s));toast('場所を調べています…');askGeo(function(g,r){geoSave(d.s,g,r,was)},toast)},
 ics:function(d){var x=C.site(S,d.s);if(x&&x.date)file('持ち物の確認.ics','text/calendar',C.ics(x))},
 export:function(){file('あつしの脳_'+today()+'.json','application/json',C.dump(S));toast('控えを書き出しました。ファイルがあるか確かめてください。')},
+exbroken:function(){var b=broken();if(b)file('読めなかった記録_'+today()+'.txt','text/plain',b)},
 unmiss:function(d){snap('記録を消しました。',function(s){s.missed=s.missed.filter(function(m){return m.name!==d.n})});draw()},
 delbase:function(d){V.open=d.k;snap('「'+d.n+'」を消しました。',function(s){s.base[d.k]=s.base[d.k].filter(function(b){return b.name!==d.n})});draw()},
 delstay:function(d){snap('泊まった記録を消しました。',function(s){s.stays=s.stays.filter(function(t){return t.id!==d.s})});draw()}
@@ -99,21 +230,26 @@ function file(n,t,c){var a=document.createElement('a'),u=URL.createObjectURL(new
 var F={
 site:function(){var x=V.form,d;if(!x||!$('f-name'))return;d=read();
  if(!C.str(d.name,60)){toast('現場の名前を入れてください。');$('f-name').focus();return}
- V.form=V.draft=null;var r=change(function(s){return x.id?C.editSite(s,x.id,d):C.addSite(s,d)});if(!r){go('home');return toast('この現場は、もう消されています。')}V.site=r.id;V.leg='out';go('items')},
-item:function(d){var n=$('n-name').value,k=$('n-mat').checked?'material':'tool',b=$('n-base').checked,r=change(function(s){return C.addItem(s,d.s,n,k,b)});
- if(r==='ok'){$('n-name').value='';draw();$('n-name').focus({preventScroll:true})}toast({ok:'「'+C.str(n,60)+'」を足しました。',dup:'もうリストに入っています。',empty:'物の名前を入れてください。',full:'1つの現場に入れられるのは500個までです。',gone:'この現場は、もう消されています。'}[r])},
-base:function(d){var k=d.k,n=C.str($('b-'+k).value,60),m=$('bm-'+k).checked;if(!n)return toast('物の名前を入れてください。');if(C.has(S.base[k],n))return toast('もうリストに入っています。');V.open=k;change(function(s){if(s.base[k].length<500&&!C.has(s.base[k],n))s.base[k].push({name:n,kind:m?'material':'tool'})});$('b-'+k).value='';draw();toast('「'+n+'」を足しました。')},
-stay:function(){var n=C.str($('t-name').value,60),raw=$('t-price').value.trim(),p=C.price(raw);if(!n)return toast('ホテルの名前を入れてください。');if(raw&&!p)return toast('金額は数字で入れてください。');var t={id:C.id(),name:n,date:C.date($('t-date').value),price:p};change(function(s){s.stays.push(t)});draw();toast('泊まった記録を残しました。')}
+ V.form=V.draft=null;var was=x.id&&C.site(S,x.id),at=was&&JSON.stringify([was.place,was.geo]);var r=change(function(s){return x.id?C.editSite(s,x.id,d):C.addSite(s,d)});if(!r){go('home');return toast('この現場は、もう消されています。')}if(at&&at!==JSON.stringify([r.place,r.geo]))wxForget(r.id);if(x.geoMsg){x.saved=r.id;x.savedSpot=spotKey(r)}V.site=r.id;V.leg='out';go('items')},
+item:function(d,form){var n=$('n-name').value,k=$('n-mat').checked?'material':'tool',b=$('n-base').checked,r=change(function(s){return C.addItem(s,d.s,n,k,b)});
+ if(r==='ok'){form.reset();draw();$('n-name').focus({preventScroll:true})}toast({ok:'「'+C.str(n,60)+'」を足しました。',dup:'もうリストに入っています。',empty:'物の名前を入れてください。',full:'1つの現場に入れられるのは500個までです。',gone:'この現場は、もう消されています。'}[r])},
+base:function(d,form){var k=d.k,n=C.str($('b-'+k).value,60),m=$('bm-'+k).checked;if(!n)return toast('物の名前を入れてください。');if(C.has(S.base[k],n))return toast('もうリストに入っています。');if(S.base[k].length>=500)return toast('基本リストに入れられるのは500個までです。');V.open=k;change(function(s){if(s.base[k].length<500&&!C.has(s.base[k],n))s.base[k].push({name:n,kind:m?'material':'tool'})});form.reset();draw();toast('「'+n+'」を足しました。')},
+stay:function(d,form){var n=C.str($('t-name').value,60),raw=$('t-price').value.trim(),p=C.price(raw);if(!n)return toast('ホテルの名前を入れてください。');if(raw&&!p)return toast('金額は数字で入れてください。');var t={id:C.id(),name:n,date:C.date($('t-date').value),price:p};change(function(s){s.stays.push(t)});form.reset();draw();toast('泊まった記録を残しました。')}
 };
-document.addEventListener('click',function(e){var l=e.target.closest('a[data-q]');if(l){l.href=link(l.getAttribute('data-q'));return}var b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b.dataset,e)});
-document.addEventListener('submit',function(e){e.preventDefault();var f=e.target.dataset.f;if(F[f])F[f](e.target.dataset)});
-document.addEventListener('input',function(e){if(e.target.id==='town'){V.town=e.target.value;relink()}});
-document.addEventListener('change',function(e){var t=e.target;if(t.id==='near'){V.near=t.value;draw()}else if(t.id==='park'){var v=t.checked;change(function(s){s.park=v});relink()}else if(t.id==='file'&&t.files[0]){var r=new FileReader();r.onload=function(){var n;try{n=C.parse(String(r.result))}catch(x){toast('このファイルは読み込めません。今の記録はそのままです。');t.value='';return}snap('読み込みました(現場'+n.sites.length+'件)。',function(){S=n});draw()};r.onerror=function(){toast('ファイルを開けませんでした。')};r.readAsText(t.files[0])}});
-document.addEventListener('toggle',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k){if(e.target.open)V.open=k;else if(V.open===k)V.open=''}},true);
+/* 画面が変わった直後の2度押しは、下に来た別のボタンに当てない */
+var ONCE={qsee:1,qtest:1,qprev:1,quiz:1,ans:1,qnext:1,qagain:1,ydone:1,yagain:1};
+function twice(e,b){var p=tapXY,q=e.detail>0?[e.clientX,e.clientY]:null;tapXY=q;return quick(shown)&&!!(b&&ONCE[b.dataset.a]||p&&q&&Math.abs(p[0]-q[0])<40&&Math.abs(p[1]-q[1])<40)}
+window.addEventListener('popstate',back);
+document.addEventListener('click',function(e){if(twice(e,e.target.closest('[data-a]'))&&!e.target.closest('nav')){e.preventDefault();return}var l=e.target.closest('a[data-q]');if(l){l.href=link(l.getAttribute('data-q'));return}var b=e.target.closest('[data-a]');if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b.dataset,e)});
+document.addEventListener('submit',function(e){e.preventDefault();var f=e.target.dataset.f;if(F[f])F[f](e.target.dataset,e.target)});
+document.addEventListener('input',function(e){if(e.target.id==='fb-text'){fb.text=e.target.value}else if(e.target.id==='f-place'){var f=V.form;if(e.target.value&&(f.geo||f.geoMsg)){f.ask=(f.ask||0)+1;f.geo=null;f.geoMsg='町の名前のほうを使います。';geoShow(f)}}else if(e.target.id==='town'){V.town=e.target.value;relink()}});
+document.addEventListener('change',function(e){var t=e.target;if(t.id==='wxtown'){var id=t.dataset.s;wxTown[id]=t.value;try{localStorage.setItem(WK,JSON.stringify(wxTown))}catch(x){}draw()}else if(t.id==='pwork'){pastSet(function(y,c){y.w[c.p]=t.value})}else if(t.id==='near'){V.near=t.value;draw();t.blur();if($('near'))$('near').blur();autoPos()}else if(t.id==='park'){var v=t.checked;change(function(s){s.park=v});relink()}else if(t.id==='file'&&t.files[0]){var r=new FileReader();r.onload=function(){var n;try{n=C.parse(String(r.result))}catch(x){toast('このファイルは読み込めません。今の記録はそのままです。');t.value='';return}snap('読み込みました(現場'+n.sites.length+'件)。',function(){S=n});draw()};r.onerror=function(){toast('ファイルを開けませんでした。')};r.readAsText(t.files[0])}});
+document.addEventListener('toggle',function(e){if(e.target.dataset&&e.target.dataset.t==='stay')V.stay=e.target.open;var k=e.target.dataset&&e.target.dataset.k;if(k){if(e.target.open)V.open=k;else if(V.open===k)V.open=''}},true);
 window.addEventListener('storage',function(e){if((e.key===K||e.key===null)&&!dirty){S=load();if(V.tab!=='form'&&!typing())draw()}});
-function wake(){if(document.visibilityState!=='visible')return;if(!dirty)S=load();if(V.tab!=='form'&&!typing())draw()}
+function wake(){if(document.visibilityState!=='visible')return;if(!dirty)S=load();if(V.tab!=='form'&&!typing())draw();autoPos()}
 document.addEventListener('visibilitychange',wake);setInterval(function(){if(seenDay!==today())wake()},20000);
-S=load();draw();
+document.body.dataset.size=sizeNow();
+S=load();draw();if(gasOn())gasStart();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
