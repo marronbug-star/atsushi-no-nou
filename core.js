@@ -1,15 +1,16 @@
 /* あつしの脳: 計算だけ(画面なし) */
 (function(root,make){if(typeof module==='object')module.exports=make();else root.Core=make()})(this,function(){
 'use strict';
-var TR={plaster:'左官',paint:'塗装',proof:'防水',course:'講習',other:'その他',trip:'出張'},KEYS=['common','plaster','paint','proof','course','other','trip'];
+var TR={plaster:'左官',paint:'塗装',proof:'防水',course:'講習',other:'その他'},KEYS=['common','plaster','paint','proof','course','other'];
 var DEF={
  common:[['養生テープ',1],['マスカー',1],['ブルーシート'],['バケツ'],['ウエス',1],['脚立'],['延長コード'],['ゴミ袋',1],['図面'],['救急箱'],['ほうき・ちりとり'],['投光器'],['墨つぼ・チョーク'],['スケール(巻尺)'],['カギ(車・現場)']],
  plaster:[['コテ各種'],['コテ板'],['かくはん機'],['フネ'],['ふるい'],['水平器'],['定規'],['ハケ'],['材料(モルタル・しっくいなど)',1],['接着増強剤',1],['下地材(シーラー)',1],['ひしゃく・計量カップ'],['ワイヤーブラシ'],['ゴムハンマー'],['予備のミキサー羽根']],
  paint:[['塗料(中塗り・上塗り)',1],['下塗り材',1],['シンナー',1],['ローラー'],['ローラーの柄'],['ハケ'],['塗料用の容器'],['サンドペーパー',1],['皮スキ'],['色見本'],['こし網',1],['かくはん棒'],['缶開け(マイナスドライバー)']],
  proof:[['防水材',1],['プライマー',1],['トップコート',1],['硬化剤',1],['補強の布',1],['はかり'],['かくはん機'],['ローラー'],['ゴムベラ'],['シーリング材',1],['シーリングガン'],['カッター'],['脱泡ローラー'],['バックアップ材・ボンドブレーカー',1],['掃除機・ブロワー'],['含水率計']],
  course:[['受講票'],['運転免許証'],['筆記用具'],['テキスト'],['証明写真'],['印鑑'],['資格証・修了証'],['電卓'],['会場の地図'],['カギ(車・現場)']],
- other:[],
- trip:[['着替え'],['下着・靴下'],['作業着の替え'],['タオル'],['洗面道具・歯ブラシ'],['スマホの充電器'],['常備薬'],['マイナ保険証(または資格確認書)'],['運転免許証'],['資格証・修了証'],['ETCカード'],['防寒着'],['雨具']]};
+ other:[]};
+/* 出張はv6でやめた。前の記録からも、着替えなどを消す */
+var TRIP=['着替え','下着・靴下','作業着の替え','タオル','洗面道具・歯ブラシ','スマホの充電器','常備薬','マイナ保険証(または資格確認書)','運転免許証','資格証・修了証','宿の予約の確認'];
 /* ボタンで選ぶ道具。よく使う順。2つ目が1なら使い切る材料 */
 var PICK={
  common:['ETCカード','ガソリンカード','脚立',['養生テープ',1],['マスカー',1],'ブルーシート','バケツ',['ウエス',1],'延長コード','ほうき・ちりとり','投光器','スケール(巻尺)','墨つぼ・チョーク','カッター','電動ドライバー','高圧洗浄機','足場板','台車','発電機','掃除機・ブロワー','救急箱',['ゴミ袋',1],'図面','ジェットヒーター','カギ(車・現場)','雨具','防寒着'],
@@ -17,14 +18,13 @@ var PICK={
  paint:['ローラー','ハケ','ローラーの柄','塗料用の容器','皮スキ',['サンドペーパー',1],'かくはん棒',['こし網',1],'色見本','缶開け(マイナスドライバー)','シーリングガン','エアレス・スプレーガン','ケレン棒',['塗料(中塗り・上塗り)',1],['下塗り材',1],['シンナー',1]],
  proof:['ローラー','ゴムベラ','かくはん機','はかり','シーリングガン','カッター','脱泡ローラー','含水率計','掃除機・ブロワー','金ゴテ','トーチバーナー',['防水材',1],['プライマー',1],['トップコート',1],['硬化剤',1],['補強の布',1],['シーリング材',1],['バックアップ材・ボンドブレーカー',1]],
  course:['受講票','運転免許証','筆記用具','テキスト','証明写真','印鑑','資格証・修了証','電卓','会場の地図','カギ(車・現場)','受講料'],
- other:['インパクトドライバー','丸ノコ','ハンマー','バール','ペンチ・ニッパー','ドライバーセット','水平器','スコップ','一輪車',['ビス・釘',1],['結束バンド',1],['ガムテープ',1]],
- trip:['着替え','下着・靴下','作業着の替え','タオル','洗面道具・歯ブラシ','スマホの充電器','常備薬','マイナ保険証(または資格確認書)','運転免許証','資格証・修了証','ETCカード','防寒着','雨具','宿の予約の確認']};
+ other:['インパクトドライバー','丸ノコ','ハンマー','バール','ペンチ・ニッパー','ドライバーセット','水平器','スコップ','一輪車',['ビス・釘',1],['結束バンド',1],['ガムテープ',1]]};
 /* v1のときの基本リストの数。これより後ろが、増えた物 */
 var V1N={common:9,plaster:10,paint:10,proof:12};
 /* v2のあとに増えた物 */
 var V3={common:['カギ(車・現場)']};
 /* 仕事に関係ないので、v4でやめた物。自分で足した分は消さない */
-var DROP={common:['塩あめ・経口補水液','飲み物','弁当','財布'],course:['塩あめ・経口補水液','飲み物','弁当','財布','スマホの充電器'],trip:['モバイルバッテリー','現金・カード']};
+var DROP={common:['塩あめ・経口補水液','飲み物','弁当','財布'],course:['塩あめ・経口補水液','飲み物','弁当','財布','スマホの充電器']};
 /* いつも自分が身につけている物。v5でやめた */
 var WEAR={common:['ヘルメット','安全靴','手袋','保護メガネ','マスク','フルハーネス(安全帯)'],paint:['有機溶剤用の防毒マスク','耐溶剤手袋'],proof:['有機溶剤用の防毒マスク','耐溶剤手袋']};
 function drop(s,D){function dropped(k,x){return !!D[k]&&D[k].some(function(n){return same(n,x.name)})}
@@ -43,7 +43,7 @@ function geo(v){return v&&typeof v.la==='number'&&typeof v.lo==='number'&&Math.a
 /* 場所は1つだけ。GPSがあれば町の名前は持たない */
 function spot(x){if(x.geo)x.place='';return x}
 function kind(v){return v==='material'?'material':'tool'}
-function fresh(){var b={};KEYS.forEach(function(k){b[k]=DEF[k].map(function(x){return{name:x[0],kind:x[1]?'material':'tool'}})});return{app:'atsushi-no-nou',v:5,sites:[],base:b,missed:[],stays:[],park:true}}
+function fresh(){var b={};KEYS.forEach(function(k){b[k]=DEF[k].map(function(x){return{name:x[0],kind:x[1]?'material':'tool'}})});return{app:'atsushi-no-nou',v:6,sites:[],base:b,missed:[],stays:[],park:true}}
 function trades(a){return Array.isArray(a)?Object.keys(TR).filter(function(k){return a.indexOf(k)>=0}):[]}
 function arr(v,n){return Array.isArray(v)?v.slice(0,n).filter(function(x){return x&&typeof x==='object'}):[]}
 function clean(v){
@@ -53,9 +53,10 @@ function clean(v){
  /* 最初の公開版(v1)の記録には、あとで増えた道具を足す。自分で消した物は戻さない */
  if(!(v.v>=2))Object.keys(V1N).forEach(function(k){DEF[k].slice(V1N[k]).forEach(function(d){if(s.base[k].length<500&&!has(s.base[k],d[0]))s.base[k].push({name:d[0],kind:d[1]?'material':'tool'})})});
  if(v.v===2)Object.keys(V3).forEach(function(k){DEF[k].forEach(function(d){if(V3[k].indexOf(d[0])>=0&&s.base[k].length<500&&!has(s.base[k],d[0]))s.base[k].push({name:d[0],kind:d[1]?'material':'tool'})})});
- s.sites=arr(v.sites,1e5).map(function(x){return spot({id:uid(x.id),name:str(x.name,60)||'名前なしの現場',date:date(x.date),place:str(x.place,80),geo:geo(x.geo),trades:trades(x.trades),ask:x.ask===true,checkedOn:date(x.checkedOn),
-  items:arr(x.items,500).map(function(i){var o=i.out===true;return{id:uid(i.id),name:str(i.name,60),kind:kind(i.kind),src:KEYS.indexOf(i.src)>=0?i.src:'',out:o,back:o&&i.back===true,missed:i.missed===true}}).filter(function(i){return i.name})})});
- s.missed=arr(v.missed,1e5).map(function(m){return{name:str(m.name,60),kind:kind(m.kind),n:Math.max(1,Math.min(9999,Math.floor(+m.n)||1))}}).filter(function(m){return m.name});
+ function away(n){return TRIP.some(function(t){return same(t,n)})}
+ s.sites=arr(v.sites,1e5).map(function(x){var tr=trades(x.trades),far=Array.isArray(x.trades)&&x.trades.indexOf('trip')>=0;return spot({id:uid(x.id),name:str(x.name,60)||'名前なしの現場',date:date(x.date),place:str(x.place,80),geo:geo(x.geo),trades:tr,ask:x.ask===true,checkedOn:date(x.checkedOn),
+  items:arr(x.items,500).filter(function(i){return i.src!=='trip'&&!(far&&tr.indexOf('course')<0&&away(str(i.name,60)))}).map(function(i){var o=i.out===true;return{id:uid(i.id),name:str(i.name,60),kind:kind(i.kind),src:KEYS.indexOf(i.src)>=0?i.src:'',out:o,back:o&&i.back===true,missed:i.missed===true}}).filter(function(i){return i.name})})});
+ s.missed=arr(v.missed,1e5).map(function(m){return{name:str(m.name,60),kind:kind(m.kind),n:Math.max(1,Math.min(9999,Math.floor(+m.n)||1))}}).filter(function(m){return m.name&&(v.v>=6||!away(m.name)||KEYS.some(function(k){return has(s.base[k],m.name)}))});
  if(!(v.v>=4))drop(s,DROP);if(!(v.v>=5))drop(s,WEAR);
  s.stays=arr(v.stays,1e5).map(function(t){return{id:uid(t.id),date:date(t.date),name:str(t.name,60),price:price(t.price)}}).filter(function(t){return t.name});
  s.park=v.park!==false;return s}
@@ -67,9 +68,9 @@ function item(s,a,b){var x=site(s,a);return x&&x.items.find(function(i){return i
 function has(a,n){return a.some(function(x){return same(x.name,n)})}
 function fill(s,x,ks){ks.forEach(function(k){s.base[k].forEach(function(b){if(!has(x.items,b.name)&&x.items.length<500)x.items.push({id:id(),name:b.name,kind:b.kind,src:k,out:false,back:false,missed:false})})})}
 /* 講習だけの日は、現場の道具(共通)を入れない */
-function bases(t){var w=t.filter(function(k){return k!=='trip'});return(w.length&&w.every(function(k){return k==='course'})?[]:['common']).concat(t)}
-/* ask=社長に言われた物だけを入れる現場。講習と出張の物だけ、先に入れておく */
-function pre(x,ks){return x.ask?ks.filter(function(k){return k==='course'||k==='trip'}):ks}
+function bases(t){return(t.length&&t.every(function(k){return k==='course'})?[]:['common']).concat(t)}
+/* ask=社長に言われた物だけを入れる現場。講習の物だけ、先に入れておく */
+function pre(x,ks){return x.ask?ks.filter(function(k){return k==='course'}):ks}
 function addSite(s,d,ask){
  var x={id:id(),name:str(d.name,60)||'名前なしの現場',date:date(d.date),place:str(d.place,80),geo:geo(d.geo),trades:trades(d.trades),ask:ask===true,checkedOn:'',items:[]};
  spot(x);fill(s,x,pre(x,bases(x.trades)));
@@ -77,12 +78,16 @@ function addSite(s,d,ask){
  x.items=x.items.filter(function(i){return has(s.missed,i.name)}).concat(x.items.filter(function(i){return !has(s.missed,i.name)})).slice(0,500);
  s.sites.push(x);return x}
 /* 前の現場と同じ中身で、新しい現場を作る。忘れた物は一番上 */
-function copySite(s,a,d){var o=site(s,a);if(!o)return;var x={id:id(),name:o.name,date:date(d),place:o.place,geo:geo(o.geo),trades:o.trades.slice(),ask:o.ask===true,checkedOn:'',items:o.items.map(function(i){return{id:id(),name:i.name,kind:i.kind,src:i.src,out:false,back:false,missed:false}})};
+function copySite(s,a,d){var o=site(s,a);if(!o)return;var x={id:id(),name:o.name,date:date(d),place:o.place,geo:geo(o.geo),trades:o.trades.slice(),ask:o.ask===true,checkedOn:'',items:o.items.map(function(i){return{id:id(),name:i.name,kind:i.kind,src:i.src,out:false,back:false,missed:false}})};redo(s,x);
  x.items=x.items.filter(function(i){return has(s.missed,i.name)}).concat(x.items.filter(function(i){return !has(s.missed,i.name)}));s.sites.push(x);return x}
 /* 名前がちがう現場を、新しい順に */
 function recent(s,n){var l=[];s.sites.map(function(x,i){return[x,i]}).sort(function(p,q){return p[0].date<q[0].date?1:p[0].date>q[0].date?-1:q[1]-p[1]}).forEach(function(p){if(l.length<n&&!has(l,p[0].name))l.push(p[0])});return l}
 /* 名前を打たなくてもよいように、工事と場所から付ける */
-function autoName(d){var t=trades(d.trades),c=t.filter(function(k){return k!=='trip'}).join()==='course',n=t.filter(function(k){return k!=='trip'}).map(function(k){return TR[k]}),w=(n.length>3?n.slice(0,2).join('・')+'など':n.join('・'))||(t.length?'出張':''),p=str(d.place,30);return(p?p+' ':'')+(c?'講習':w?w+'の現場':'現場')}
+/* 同じ日に同じ名前があれば、見分けられるように番号を付ける */
+function newName(s,d,i){var n=autoName(d),k=1,m=n;function hit(){return s.sites.some(function(x){return x.id!==i&&x.date===d.date&&x.name===m})}while(d.date&&hit())m=n+' '+(++k)+'か所目';return m}
+function redo(s,x){if(isAuto(x))x.name=newName(s,x,x.id)}
+function isAuto(x){return x.name.replace(/ \d+か所目$/,'')===autoName(x)}
+function autoName(d){var t=trades(d.trades),c=t.join()==='course',n=t.map(function(k){return TR[k]}),w=(n.length>3?n.slice(0,2).join('・')+'など':n.join('・')),p=str(d.place,30);return(p?p+' ':'')+(c?'講習':w?w+'の現場':'現場')}
 /* 帰りの確認がまだの、7日以内の現場 */
 function unback(s,t){var l=s.sites.filter(function(x){var p=progress(x,'back');return x.date&&x.date<t&&x.date>=shift(t,-7)&&p.total&&p.left});return l.sort(function(a,b){return a.date<b.date?1:-1})[0]}
 function allBack(s,a){var x=site(s,a);if(x)x.items.forEach(function(i){if(i.out)i.back=true})}
@@ -90,7 +95,7 @@ function allBack(s,a){var x=site(s,a);if(x)x.items.forEach(function(i){if(i.out)
 function own(s,n){var l=[],p=KEYS.reduce(function(a,k){return a.concat(PICK[k].map(function(q){return{name:Array.isArray(q)?q[0]:q}}),DEF[k].map(function(q){return{name:q[0]}}))},[]);function add(i){if(l.length<n&&!has(l,i.name)&&!has(p,i.name))l.push({name:bare(i.name),kind:i.kind})}s.missed.forEach(add);s.sites.slice(-60).reverse().forEach(function(x){x.items.forEach(add)});return l}
 /* ここから、声と字で言った物の聞き分け。書き方のちがい(はけ・刷毛・ハケ)と、よくある呼び名をそろえる */
 function hkey(t){return norm(t).replace(/刷毛/g,'ハケ').replace(/鏝/g,'コテ').replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)}).replace(/[・ト]/g,'')}
-var CALL={'かくはん機':'撹拌機 攪拌機 かくはんき ハンドミキサー','インパクトドライバー':'インパクト インパクトドライバ','ETCカード':'ETC','ガソリンカード':'ガソカード 給油カード','養生テープ':'養生 ようじょうテープ','スケール(巻尺)':'巻き尺 まきじゃく メジャー','材料(モルタル・しっくいなど)':'漆喰 しっくい','脚立':'きゃたつ','台車':'だいしゃ','発電機':'はつでんき','投光器':'とうこうき 投光機','図面':'ずめん','延長コード':'えんちょうコード','高圧洗浄機':'高圧洗浄 こうあつせんじょうき','ほうき・ちりとり':'箒 塵取り','墨つぼ・チョーク':'墨壺 すみつぼ','ブルーシート':'ブルシート','マスカー':'マスカ','ウエス':'ウェス 雑巾','霧吹き':'霧ふき きりふき','丸ノコ':'丸鋸 丸のこ','ハンマー':'金槌 かなづち トンカチ','一輪車':'ネコ 猫車 いちりんしゃ','シーリングガン':'コーキングガン','シーリング材':'コーキング コーキング材','ケレン棒':'ケレン','サンドペーパー':'紙やすり ペーパー','カギ(車・現場)':'鍵 車の鍵','ジェットヒーター':'ヒーター','雨具':'カッパ 合羽','コテ各種':'コテ','フネ':'トロ舟 舟','水平器':'すいへいき 水平機','はかり':'秤','掃除機・ブロワー':'ブロアー ブロワ','結束バンド':'インシュロック','トーチバーナー':'バーナー','含水率計':'含水計','作業着の替え':'作業着'};
+var CALL={'かくはん機':'撹拌機 攪拌機 かくはんき ハンドミキサー','金ゴテ':'かなごて','インパクトドライバー':'インパクト インパクトドライバ','ETCカード':'ETC','ガソリンカード':'ガソカード 給油カード','養生テープ':'養生 ようじょうテープ','スケール(巻尺)':'巻き尺 まきじゃく メジャー','材料(モルタル・しっくいなど)':'漆喰 しっくい','脚立':'きゃたつ','台車':'だいしゃ','発電機':'はつでんき','投光器':'とうこうき 投光機','図面':'ずめん','延長コード':'えんちょうコード','高圧洗浄機':'高圧洗浄 こうあつせんじょうき','ほうき・ちりとり':'箒 塵取り','墨つぼ・チョーク':'墨壺 すみつぼ','ブルーシート':'ブルシート','マスカー':'マスカ','ウエス':'ウェス 雑巾','霧吹き':'霧ふき きりふき','丸ノコ':'丸鋸 丸のこ','ハンマー':'金槌 かなづち トンカチ','一輪車':'ネコ 猫車 いちりんしゃ','シーリングガン':'コーキングガン','シーリング材':'コーキング コーキング材','ケレン棒':'ケレン','サンドペーパー':'紙やすり ペーパー','カギ(車・現場)':'鍵 車の鍵','ジェットヒーター':'ヒーター','雨具':'カッパ 合羽','コテ各種':'コテ','フネ':'トロ舟 舟','水平器':'すいへいき 水平機','はかり':'秤','掃除機・ブロワー':'ブロアー ブロワ','結束バンド':'インシュロック','トーチバーナー':'バーナー','含水率計':'含水計'};
 function names(s,my){var l=[];KEYS.forEach(function(k){PICK[k].forEach(function(p){l.push(Array.isArray(p)?{name:p[0],kind:'material'}:{name:p,kind:'tool'})});s.base[k].forEach(function(b){l.push(b)})});if(my!==false)own(s,200).forEach(function(b){l.push(b)});return l}
 /* 呼び名 → 物 */
 function dict(l){var d={};function put(w,b){var h=hkey(w);if(h.length>1&&!d['_'+h])d['_'+h]=b}
@@ -105,18 +110,37 @@ function cut(d,t){var h=hkey(t),n=h.length,no={},q=/^ヲ?(ヒツ|フタツ|ミ�
 function own2(d,k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null}
 /* 書き方や呼び名だけがちがう、同じ物 */
 function known(s,t){t=str(t,60);var l=t&&cut(dict(names(s)),t);return l&&l.length===1?l[0]:null}
-/* 「えーと」「持って行って」のような、物ではない言葉を取る */
-function plain(w){w=w.trim();if(/^(あと|あの|で|じゃあ|やっぱり?)$/.test(w))return'';return w.replace(/^(えーと|えっと|ええと|あのー|それと|それから|やっぱり?)+/,'').replace(/(を|も|は)?((持って|積んで|入れて|載せて|用意して|頼んで)?(持って)?(行って|いって|行け|いけ|きて|来て|こい|おいて|って)(ください|くれ)?|持ってけ?|持ってく|積んで(くれ)?|入れて(くれ)?|載せて(くれ)?|用意(して)?|忘れ(ないで|るな|ずに)|お願い(します)?|よろしく|頼むわ?|ください)+[ねよな]?$/,'').trim()}
-var OFF=/(は|を|も|が)?(もう|やっぱり?)?(いらない|要らない|いりません|要りません|いらん|なし|無し|やめて|やめる|やめた|やめ|外して|はずして)(です|ね|よ|わ|で|いい)*$/;
+/* 話し言葉のうち、物ではない所。HEAD=前、TAIL=後ろ、CHAT=返事やひとり言 */
+var HEAD=/^(ああ|えーと|えっと|ええと|あのー?|うーん|んー|まあ|まず|次に|最後に?|じゃあ|それと|それから|あと(?!かた|片)は?|やっぱり?)、?/,DAY=/^(今日|明日|あした|あさって|明後日|来週|次|昨日)/,DAY2=/^(は|も|の|に|から)/,DAY3=/^(左官|塗装|防水|講習|出張|現場|仕事|分)(だから|なんで|なので|で|は|の|に)?/,
+TAIL=/(を|も|は|が)?((車|トラック)に)?((持って|積んで|入れて|載せて|用意して|頼んで)?(持って)?(行って|いって|行け|いけ|きて|来て|こい|おいて|って)(ください|くれ)?|持ってけ?|持ってく|積んで(くれ)?|入れて(くれ)?|載せて(くれ)?|(積ん|入れ|載せ|用意し|用意|し)(といて|どいて|とけ|どけ)|用意(して)?|忘れ(ないで|るな|ずに)|お願い(します)?|よろしく|頼(むわ?|んだ|みます)|ください|(いる|要る|使う)(から|んで|んだ|わ|よ|ね|な)*|いります|必要(です|だ)?(から|し)?|あ(る|ったか|るか)|です(か|ね)?|だ[ねよな]|(で|は)?いい(です)?か?|以上(です)?|だけ|どっちも|両方|全部|ぜんぶ|追加(で)?|くらい|ぐらい|かな)[ねよな]?[?？]?$/,
+CHAT=/^(ああ|これ|それ|あれ|社長|うん|はい|ええ|おう|うーん|んー|えー+と?|あー+|あの|で|あと|と|じゃあ|やっぱり?|了解|りょうかい|分かった|分かりました|わかった|わかりました|もしもし|ありがとう(ございます)?|すみません|お疲れ(さま|様)?|オッケー|ok|それだけ|以上|もう|いつもの?|(あと)?は?大丈夫|(さっき|今|いま)の|(明日|今日|明後日|あさって|昨日)|(左官|塗装|防水)(だ|です)?|全部|ぜんぶ|みんな|取り消し|キャンセル|です|ね)+$/i;
+/* 物の名前が入っていない、ひとこと */
+var TALK=/(だから|なので|するな|なよ|っけ|をつけて|ました|ます|でしょう?|だろう?|(と|の)同じ|んだ|してね?|(来|こ)いよ?|現地で|待って)$/;
+function plain(w,is){var b,d;is=is||function(){};w=w.trim();
+ do{b=w;if(CHAT.test(w))return'';if(is(w))return w;w=w.replace(TAIL,'').replace(/(.[^び])と$/,'$1').trim()}while(w!==b);
+ do{b=w;if(CHAT.test(w))return'';if(is(w))return w;w=w.replace(HEAD,'').trim();if(w===b){d=w.replace(DAY,'');if(d!==w){w=d;if(!is(w))w=w.replace(DAY2,'');if(!is(w))w=w.replace(DAY3,'')}}}while(w!==b);return w}
+var OFF=/(は|を|も|が)?(もう|やっぱり?)?(いらない|要らない|いりません|要りません|いらん|いらなくなった|いらなくて|使わない|使いません|なし|無し|やめて|やめる|やめた|やめ|外して|はずして|取り消し|取り消して|抜いて|キャンセル)(です|ね|よ|わ|な|で|いい)*$/,NQ='([0-9]{1,4}|[一二三四五六七八九十]{1,3})('+UNIT+')';
+/* 「脚立じゃなくてハシゴ」は、すぐ前の1つだけを外す */
+var NOT='\u0001';
 function heard(s,t){t=str(t,200).replace(/[。、,\s]+$/,'');if(!t)return[];var pd=dict(names(s,false)),d=dict(names(s)),l=[];
  function some(w){return cut(pd,w)||cut(d,w)||cut(d,w.replace(/^(えーと|えっと|じゃあ|あと|あの|で|やっぱり?)/,''))}
  /* 知っている物を、前と後ろから取り出す。残りは、言ったまま1つ */
- function part(w){w=w.trim();if(!w)return[];var r=some(w),p=plain(w),i,a,b,x;if(r)return r;if(p!==w){if(!p)return[];if(r=some(p))return r}
+ function part(w){w=w.trim();if(!w)return[];var r=some(w),p=plain(w,some),i,a,b,x,m;if(r)return r;if(p!==w){if(!p)return[];if(r=some(p))return r}
+  if(m=new RegExp('^(.+?)を?'+NQ+'ずつ[なねよ]?$').exec(p))return part(m[1]).map(function(b){return{name:bare(b.name)+' '+num(m[2])+m[3],kind:b.kind}});
+  /* 「脚立って言ってた」「脚立も頼んだよ」 */
+  for(i=2;i<w.length;i++)if(/^(って|[をはもが])[^のァ-ヴ]{0,12}$/.test(w.slice(i))&&(x=some(w.slice(0,i))||some(plain(w.slice(0,i),some))))return x;
   for(i=1;i<p.length-1;i++)if(/[と\s]/.test(p[i])){a=p.slice(0,i);b=p.slice(i+1);if(x=some(a))return x.concat(part(b));if(x=some(b))return part(a).concat(x)}
-  return[{name:str(p,60),kind:'tool'}]}
+  if((m=new RegExp('^(.+?)を?'+NQ+'$').exec(p))&&num(m[2]))p=m[1].trim()+' '+num(m[2])+m[3];
+  /* 知っている物の後ろの、ひらがなだけの言葉は聞き流す。「脚立の…」は別の物 */
+  for(i=p.length-1;i>1;i--)if(/^[ぁ-んー\s]+$/.test(p.slice(i))){if(p[i]!=='の'&&(x=cut(pd,p.slice(0,i))))return x}else break;
+  if(TALK.test(p)||TALK.test(w))return[];return[{name:str(p,60),kind:'tool'}]}
+ if(!some(t))t=t.normalize('NFKC').replace(/(じゃ|では?)なくて?|をやめて(?=.)|やめて(?=[^、,\s])|の(代|か)わりに/g,NOT+'、').replace(/([^あ])とか(?!く)|アンド|プラス/g,'$1と').replace(new RegExp(NQ+'の([^やも、。\\s]+?)(?=と(?!り)|[やも、。\\s]|$)','g'),'$3$1$2').replace(new RegExp(NQ+'と','g'),'$1$2、').replace(/(全部|ぜんぶ)(と|も)/g,'、').replace(/も(?=(?!いるか)[^、も]+も$)/g,'、').replace(new RegExp('も'+NQ,'g'),'$1$2');
  t=t.replace(/(いらない|要らない|いりません|なし|無し|やめて|外して)(です|ね|よ|わ|で)?\s+/g,'$1、');
- t.split(/[、,。]+/).forEach(function(w){var o=OFF.exec(w.trim()),x,c,i;if(o){w=w.trim().slice(0,o.index);if(!w.trim())return;for(i=w.length-1;i>0;i--)if(/[\s]/.test(w[i])&&(x=some(w.slice(i+1)))){part(w.slice(0,i)).forEach(function(b){add(b)});return x.forEach(function(b){add(b,true)})}if(x=some(w))return x.forEach(function(b){add(b,true)});w+=o[0]}part(w).forEach(function(b){add(b)})});
- function add(b,off){var o=l.find(function(q){return same(q.name,b.name)}),n={name:b.name,kind:b.kind};if(off)n.off=true;if(o){if(QTY.test(n.name)||off){l[l.indexOf(o)]=n}}else l.push(n)}
+ t.split(/[、,。?？!！]+/).forEach(function(w){w=w.trim();var o,x,i,e=l[l.length-1];
+  /* 「脚立、2本」「脚立はいらない、やっぱりいる」は、すぐ前の物のこと */
+  if(e&&(x=new RegExp('^(やっぱり?)?'+NQ+'$').exec(w))&&num(x[2])){e.name=bare(e.name)+' '+num(x[2])+x[3];return}if(e&&e.off&&/^(やっぱり?)?(いる|要る)/.test(w)){delete e.off;return}if(w.slice(-1)===NOT){x=part(w.slice(0,-1));return x.forEach(function(b,n){add(b,n===x.length-1)})}
+  if(o=OFF.exec(w)){w=w.slice(0,o.index);if(!plain(w)){if(l.length&&!w)l[l.length-1].off=true;return}for(i=w.length-1;i>0;i--)if(/[\s]/.test(w[i])&&(x=some(w.slice(i+1)))){part(w.slice(0,i)).forEach(function(b){add(b)});return x.forEach(function(b){add(b,true)})}x=some(w)||some(plain(w))||/い|要/.test(o[0])&&part(w);if(x)return x.forEach(function(b){add(b,true)});w+=o[0]}part(w).forEach(function(b){add(b)})});
+ function add(b,off){var o=l.find(function(q){return same(q.name,b.name)}),n={name:b.name,kind:b.kind};if(off)n.off=true;if(o){if(QTY.test(n.name)||off||o.off){l[l.indexOf(o)]=n}}else l.push(n)}
  return l}
 /* 聞き分けた物を、リストに入れる・外す。何をしたかを返す */
 function put(s,a,l){var r={add:[],num:[],off:[],none:[],dup:[],why:''};l.forEach(function(q){var x=site(s,a),i,z;if(!x){r.why='gone';return}i=x.items.find(function(e){return same(e.name,q.name)});if(q.off){if(i){removeItem(s,a,i.id);r.off.push(i.name)}else r.none.push(q.name);return}
@@ -125,7 +149,7 @@ function put(s,a,l){var r={add:[],num:[],off:[],none:[],dup:[],why:''};l.forEach
 function often(s,x,n){var c={},l=[];s.sites.filter(function(y){return y.id!==x.id&&y.trades.some(function(k){return x.trades.indexOf(k)>=0})}).slice(-40).forEach(function(y){y.items.forEach(function(i){if(!i.out||i.src)return;var k='_'+norm(bare(i.name));if(!c[k]){c[k]={name:bare(i.name),kind:i.kind,n:0};l.push(c[k])}c[k].n++})});
  l=l.filter(function(i){return i.n>=3&&!same(i.name,'ETCカード')&&!same(i.name,'ガソリンカード')}).sort(function(a,b){return b.n-a.n}).slice(0,n);return l.length?[{name:'ETCカード',kind:'tool'},{name:'ガソリンカード',kind:'tool'}].concat(l):[]}
 function editSite(s,i,d){var x=site(s,i);if(!x)return;
- if('name'in d)x.name=str(d.name,60)||'名前なしの現場';if('date'in d)x.date=date(d.date);if('place'in d)x.place=str(d.place,80);if('geo'in d)x.geo=geo(d.geo);spot(x);
+ if('name'in d)x.name=str(d.name,60)||'名前なしの現場';if('date'in d){x.date=date(d.date);if(!('name'in d))redo(s,x)}if('place'in d)x.place=str(d.place,80);if('geo'in d)x.geo=geo(d.geo);spot(x);
  if(d.trades){var old=bases(x.trades),now;x.trades=trades(d.trades);now=bases(x.trades);var gone=old.filter(function(k){return now.indexOf(k)<0});
   x.items=x.items.filter(function(it){return gone.indexOf(it.src)<0||it.out||it.missed||now.some(function(k){return has(s.base[k],it.name)})});
   fill(s,x,pre(x,now.filter(function(k){return old.indexOf(k)<0})))}
@@ -144,7 +168,7 @@ function removeItem(s,a,b){var x=site(s,a);if(!x)return;var n=x.items.findIndex(
 function move(s,a,b,d){var x=site(s,a);if(!x)return;var n=x.items.findIndex(function(i){return i.id===b}),m=n+d;if(n<0||m<0||m>=x.items.length)return;var t=x.items[n];x.items[n]=x.items[m];x.items[m]=t}
 function progress(x,w){var a=w==='back'?x.items.filter(function(i){return i.kind==='tool'&&i.out}):x.items,l=a.filter(function(i){return !i[w]}).length;return{total:a.length,left:l,done:a.length>0&&l===0}}
 function reset(s,a){var x=site(s,a);if(!x)return;x.items.forEach(function(i){i.out=i.back=i.missed=false});x.checkedOn=''}
-function again(s,a,d){var x=site(s,a);if(!x)return;reset(s,a);x.date=date(d);return x}
+function again(s,a,d){var x=site(s,a);if(!x)return;reset(s,a);x.date=date(d);redo(s,x);return x}
 function keep(s,a,today){var x=site(s,a);if(x&&x.checkedOn)x.checkedOn=date(today)}
 function stale(x,today){return x.checkedOn&&x.checkedOn<today?x.checkedOn:null}
 function sorted(s,today){function g(x){return !x.date?1:x.date>=today?0:2}return s.sites.map(function(x,i){return[x,i]}).sort(function(p,q){var a=p[0],b=q[0];return g(a)-g(b)||(g(a)===2?(a.date<b.date?1:a.date>b.date?-1:0):(a.date<b.date?-1:a.date>b.date?1:0))||p[1]-q[1]}).map(function(p){return p[0]})}
@@ -160,5 +184,5 @@ function ics(x){function e(t){return t.replace(/([\\,;])/g,'\\$1')}
 function mapUrl(q,o){q=q+(o.park?' 駐車場あり':'');if(o.place)return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+' '+o.place);
  if(o.pos)return'https://www.google.com/maps/search/'+encodeURIComponent(q)+'/@'+o.pos.la.toFixed(5)+','+o.pos.lo.toFixed(5)+',14z';
  return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)}
-return{bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,heard:heard,put:put,known:known,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
+return{newName:newName,isAuto:isAuto,bases:bases,trades:trades,PICK:PICK,TR:TR,KEYS:KEYS,id:id,str:str,date:date,price:price,same:same,has:has,shift:shift,fresh:fresh,clean:clean,parse:parse,dump:dump,site:site,item:item,addSite:addSite,copySite:copySite,recent:recent,autoName:autoName,unback:unback,allBack:allBack,own:own,often:often,heard:heard,put:put,known:known,dailyUrl:dailyUrl,dailyIcs:dailyIcs,editSite:editSite,toggle:toggle,toggleMissed:toggleMissed,addItem:addItem,clearPick:clearPick,removeItem:removeItem,move:move,progress:progress,reset:reset,again:again,keep:keep,stale:stale,sorted:sorted,gcal:gcal,ics:ics,mapUrl:mapUrl}
 });
