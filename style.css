@@ -138,3 +138,5 @@ body[data-size=l] .stick,body[data-size=l] .board .act.now{bottom:calc(70px + en
 @media (min-width:560px) and (max-height:480px){.board .act.now{display:flex;align-items:center;gap:12px}.board .act.now .count{flex:none;border:0}.board .act.now .big{flex:1;width:auto;min-width:0}}
 @media (max-width:559px) and (max-height:440px){.board .act.now{position:static}}
 @media (max-height:300px){.board .act.now{position:static}}
+
+@media (min-width:341px) and (max-width:374px){.mini .b{font-size:14px}}@media (min-width:341px) and (max-width:352px){.mini .b{font-size:13.5px}}
